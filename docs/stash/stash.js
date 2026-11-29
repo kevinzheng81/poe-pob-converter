@@ -391,12 +391,13 @@ td.price.m { color:#8aa6f0; }
 
   function checkHash() {
     const i = location.hash.indexOf(HASH_KEY);
-    if (i < 0) return;
+    if (i < 0) return false;
     try {
       const data = JSON.parse(decodeURIComponent(location.hash.slice(i + HASH_KEY.length)));
       history.replaceState(null, '', location.pathname + location.search);
       onPrices(data, '網址帶入');
-    } catch (e) { setStatus('網址裡的價格資料讀不出來：' + e.message, true); }
+      return true;
+    } catch (e) { setStatus('網址裡的價格資料讀不出來：' + e.message, true); return false; }
   }
 
   btn('close').onclick = () => { hostEl.style.display = 'none'; };
@@ -421,12 +422,12 @@ td.price.m { color:#8aa6f0; }
       if (saved && leagues.includes(saved)) sel.value = saved;
     } catch (e) { setStatus('讀不到聯盟清單：' + e.message, true); }
     renderTableInfo();
-    checkHash();
+    const imported = checkHash();   // 剛匯入價格時不要蓋掉那則訊息
     if (!$('account').value) {
-      setStatus('偵測帳號名稱…');
+      if (!imported) setStatus('偵測帳號名稱…');
       const n = await detectAccountName();
-      if (n) { $('account').value = n; setStatus('已帶入帳號，按「讀取分頁」。'); }
-      else setStatus('偵測不到帳號：請確認已登入 pathofexile.tw，或手動填入帳號名稱（含 #數字）。');
+      if (n) { $('account').value = n; if (!imported) setStatus('已帶入帳號，按「讀取分頁」。'); }
+      else if (!imported) setStatus('偵測不到帳號：請確認已登入 pathofexile.tw，或手動填入帳號名稱（含 #數字）。');
     }
   })();
 
