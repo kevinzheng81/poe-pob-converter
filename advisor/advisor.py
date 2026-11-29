@@ -100,11 +100,13 @@ def short(res: dict) -> dict:
     ts = res.get("treeScan") or {}
     for k in ("bestOverall", "bestDefence", "cheapestToRemove"):
         out.setdefault("treeScan", {})[k] = [{"node": e["node"], "stats": e["stats"], **slim(e["result"])} for e in ts.get(k, [])]
-    ss = res.get("supportScan") or {}
-    out["supportScan"] = {
-        "bestSwaps": [{"replace": e["replace"], "with": e["with"], **slim(e["result"])} for e in ss.get("bestSwaps", [])],
-        "currentSupportValue": [{"gem": e["gem"], "removedDpsPct": r1(e["removedDpsPct"])} for e in ss.get("currentSupportValue", [])],
-    }
+    out["supportScan"] = []
+    for ss in res.get("supportScans") or []:
+        out["supportScan"].append({
+            "group": ss.get("group"), "skills": ss.get("skills"), "error": ss.get("error"),
+            "bestSwaps": [{"replace": e["replace"], "with": e["with"], **slim(e["result"])} for e in ss.get("bestSwaps", [])],
+            "currentSupportValue": [{"gem": e["gem"], "removedDpsPct": r1(e["removedDpsPct"])} for e in ss.get("currentSupportValue", [])],
+        })
     out["statScan"] = [{"mod": e["mod"], **slim(e["result"])} for e in res.get("statScan", [])]
     if res.get("candidates"):
         out["candidates"] = [{"candidate": c["candidate"], **({"error": c["error"]} if "error" in c else slim(c["result"]))} for c in res["candidates"]]
@@ -241,9 +243,14 @@ def plain_report(res: dict, sc: dict) -> str:
     L += ["", "## 天賦：拔掉損失最小（可洗點）", "| 天賦 | 釋放點數 | DPS | EHP |", "|---|---|---|---|"]
     for e in sc["treeScan"]["cheapestToRemove"]:
         L.append(f"| {e['node']} | {-e['points']} | {fmt(e['dpsPct'])} | {fmt(e['ehpPct'])} |")
-    L += ["", "## 輔助寶石替換", "| 拔掉 | 換成 | DPS |", "|---|---|---|"]
-    for e in sc["supportScan"]["bestSwaps"]:
-        L.append(f"| {e['replace']} | {e['with']} | {fmt(e['dpsPct'])} |")
+    for ss in sc["supportScan"]:
+        L += ["", f"## 輔助寶石：第 {ss['group']} 組（{ss['skills']}）"]
+        if ss["currentSupportValue"]:
+            L.append("現有輔助拔掉後 DPS：" + "、".join(f"{e['gem']} {fmt(e['removedDpsPct'])}" for e in ss["currentSupportValue"]))
+            L.append("")
+        L += ["| 拔掉 | 換成 | DPS |", "|---|---|---|"]
+        for e in ss["bestSwaps"]:
+            L.append(f"| {e['replace']} | {e['with']} | {fmt(e['dpsPct'])} |")
     L += ["", "## 詞綴邊際價值（模擬裝備多一條詞綴）", "| 詞綴 | DPS | EHP |", "|---|---|---|"]
     for e in sc["statScan"]:
         L.append(f"| {e['mod']} | {fmt(e['dpsPct'])} | {fmt(e['ehpPct'])} |")

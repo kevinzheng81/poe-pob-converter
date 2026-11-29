@@ -296,6 +296,7 @@ local function runCandidate(c)
 	elseif not out then r.error = err
 	else
 		r.result = diff(out)
+		if c.detail then r.full = pick(out) end
 		if extra then for k, v in pairs(extra) do r.result[k] = v end end
 	end
 	return r
@@ -338,8 +339,8 @@ local function scanTree(maxDist, topN)
 	return { bestOverall = head(adds, topN), bestDefence = head(addsDef, topN), cheapestToRemove = head(removes, topN), scanned = #adds }
 end
 
-local function scanSupports(topN)
-	local groupIdx = build.mainSocketGroup
+local function scanSupports(topN, groupIdx)
+	groupIdx = groupIdx or build.mainSocketGroup
 	local grp = build.skillsTab.socketGroupList[groupIdx]
 	if not grp then return {} end
 	-- 主技能（非輔助）的 skillTypes，用來過濾可用的輔助
@@ -398,7 +399,11 @@ local function scanSupports(topN)
 		local out = withSocketGroupChange(groupIdx, function(g2) g2.gemList[slot.idx].enabled = false end)
 		if out then t_insert(contrib, { gem = slot.name, removedDpsPct = diff(out).dpsPct }) end
 	end
-	return { bestSwaps = top, currentSupportValue = contrib }
+	local label = {}
+	for _, g in ipairs(grp.gemList) do
+		if g.gemData and not (g.gemData.grantedEffect and g.gemData.grantedEffect.support) then t_insert(label, g.gemData.name) end
+	end
+	return { group = groupIdx, skills = table.concat(label, ", "), bestSwaps = top, currentSupportValue = contrib }
 end
 
 -- 常見詞綴的邊際價值（用 config 自訂詞綴加上，POB 實算）
@@ -419,6 +424,12 @@ local STAT_PROBES = {
 	{ id = "suppress", text = "+20% chance to Suppress Spell Damage" },
 	{ id = "armour", text = "+1000 to Armour" },
 	{ id = "evasion", text = "+1000 to Evasion Rating" },
+	{ id = "minionDmg", text = "Minions deal 30% increased Damage" },
+	{ id = "minionLvl", text = "+1 to Level of all Minion Skill Gems" },
+	{ id = "minionAtk", text = "Minions have 10% increased Attack Speed" },
+	{ id = "minionCast", text = "Minions have 10% increased Cast Speed" },
+	{ id = "minionCrit", text = "Minions have +30% to Critical Strike Multiplier" },
+	{ id = "maxRes", text = "+1% to all maximum Elemental Resistances" },
 }
 local function scanStats()
 	local r = {}
@@ -437,8 +448,22 @@ if scan.tree ~= false then
 	result.treeScan = ok and r or { error = tostring(r) }
 end
 if scan.supports ~= false then
-	local ok, r = pcall(scanSupports, scan.topN or 12)
-	result.supportScan = ok and r or { error = tostring(r) }
+	-- 主技能組，加上其他算進 Full DPS 且有輔助寶石的組
+	local groups = { build.mainSocketGroup }
+	if useFullDPS then
+		for i, grp in ipairs(build.skillsTab.socketGroupList) do
+			local hasSupport = false
+			for _, g in ipairs(grp.gemList) do
+				if g.gemData and g.gemData.grantedEffect and g.gemData.grantedEffect.support then hasSupport = true end
+			end
+			if i ~= build.mainSocketGroup and grp.enabled ~= false and grp.includeInFullDPS and hasSupport then t_insert(groups, i) end
+		end
+	end
+	result.supportScans = {}
+	for _, gi in ipairs(groups) do
+		local ok, r = pcall(scanSupports, scan.topN or 12, gi)
+		t_insert(result.supportScans, ok and r or { group = gi, error = tostring(r) })
+	end
 end
 if scan.stats ~= false then
 	local ok, r = pcall(scanStats)
