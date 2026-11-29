@@ -42,6 +42,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -99,6 +100,28 @@ button.primary:hover { filter: brightness(1.07); }
 .note p { margin: 0 0 6px; }
 .toast { font-size: .82rem; color: var(--ok); min-width: 4em; }
 .sample-tag { font-size: .75rem; color: var(--muted); border: 1px dashed var(--line); padding: 0 6px; border-radius: 4px; }
+.modebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; border-radius: 0; padding: 7px 16px; font-size: .9rem; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.modebar .hint { font-size: .82rem; color: var(--muted); }
+.history { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.history-head h2 { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; margin: 0; color: var(--muted); font-weight: 500; }
+.history-head h2 span { text-transform: none; letter-spacing: 0; color: var(--ink); font-size: .95rem; margin-left: .4em; }
+.history ul { list-style: none; margin: 0; padding: 0; }
+.history li { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 6px 12px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: .88rem; }
+.history li:first-child { border-top: 0; }
+.history li .t { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .8rem; }
+.history li .d { font-size: .75rem; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: var(--muted); white-space: nowrap; }
+.history li .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history li .acts { display: flex; gap: 6px; }
+.history li.cur { background: var(--code-bg); }
+.history .empty { padding: 14px; color: var(--muted); font-size: .88rem; margin: 0; }
+button.danger { color: var(--warn); }
+button.danger.armed { background: var(--warn); color: var(--panel); border-color: var(--warn); }
+@media (max-width: 520px) { .history li { grid-template-columns: auto 1fr; } .history li .n { grid-column: 1 / -1; } .history li .acts { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: no-preference) { button { transition: filter .15s, border-color .15s; } }
 </style>
 </head>
@@ -106,125 +129,72 @@ button.primary:hover { filter: brightness(1.07); }
 
 <div class="wrap">
   <header>
-    <h1>POE 裝備轉 POB <small>台服中文 → Path of Building 英文</small></h1>
+    <h1>POE 裝備轉 POB <small>台服中文 ⇄ Path of Building 英文</small></h1>
     <div class="status" id="status">載入對照資料中…</div>
   </header>
 
-  <ol class="steps">
-    <li data-n="1">遊戲內滑鼠指著裝備按 <kbd>Ctrl</kbd>+<kbd>C</kbd>（或 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>）</li>
-    <li data-n="2">貼到左邊，右邊自動翻成英文</li>
-    <li data-n="3">按「複製英文」，到 POB 的 Items → Create custom → 貼上</li>
-  </ol>
+  <ol class="steps" id="steps"></ol>
+
+  <div class="modebar">
+    <div class="seg" role="group" aria-label="翻譯方向">
+      <button type="button" id="modeZh" aria-pressed="true">中文 → 英文</button>
+      <button type="button" id="modeEn" aria-pressed="false">英文 → 中文</button>
+    </div>
+    <span class="hint">貼上時會自動判斷是中文還是英文</span>
+  </div>
 
   <div class="panes">
     <section class="pane">
       <div class="pane-head">
-        <h2>輸入<span>遊戲複製的中文</span></h2>
+        <h2>輸入<span id="inLabel">遊戲複製的中文</span></h2>
         <div class="btns">
           <span class="sample-tag" id="sampleTag">範例</span>
           <button id="btnSample" type="button">換範例</button>
           <button id="btnClear" type="button">清空</button>
         </div>
       </div>
-      <textarea id="src" spellcheck="false" aria-label="中文裝備文字" placeholder="在這裡貼上 Ctrl+C 複製的裝備文字"></textarea>
+      <textarea id="src" spellcheck="false" aria-label="輸入的裝備文字" placeholder="在這裡貼上 Ctrl+C 複製的裝備文字"></textarea>
     </section>
     <section class="pane">
       <div class="pane-head">
-        <h2>輸出<span>POB 用的英文</span></h2>
+        <h2>輸出<span id="outLabel">POB 用的英文</span></h2>
         <div class="btns">
           <span class="toast" id="toast" aria-live="polite"></span>
           <button id="btnCopy" class="primary" type="button">複製英文</button>
         </div>
       </div>
-      <pre class="out" id="out" tabindex="0" aria-label="英文裝備文字"></pre>
+      <pre class="out" id="out" tabindex="0" aria-label="翻譯結果"></pre>
     </section>
   </div>
 
   <div class="opts">
-    <label><input type="checkbox" id="optKeepName"> 保留中文稀有物品名稱</label>
+    <label id="keepNameWrap"><input type="checkbox" id="optKeepName"> 保留中文稀有物品名稱</label>
     <label><input type="checkbox" id="optKeepUnknown"> 輸出時保留無法翻譯的行</label>
   </div>
 
   <div class="summary" id="summary"></div>
   <div class="missed" id="missed" hidden>
     <h3>以下幾行沒有翻譯</h3>
-    <p>這些行沒有出現在輸出裡。傳奇物品的故事文字沒有影響，可以忽略；如果是詞綴，請在 POB 裡手動補上。</p>
+    <p>這些行沒有出現在輸出裡。傳奇物品的故事文字沒有影響，可以忽略；如果是詞綴，請手動補上。</p>
     <ul id="missedList"></ul>
   </div>
 
+  <section class="history" aria-labelledby="histTitle">
+    <div class="history-head">
+      <h2 id="histTitle">紀錄<span>最近 10 筆</span></h2>
+      <button type="button" id="btnClearHist" class="danger">全部清除</button>
+    </div>
+    <ul id="histList"></ul>
+    <p class="empty" id="histEmpty">還沒有紀錄。貼上裝備翻譯後，會自動存在這台電腦的瀏覽器裡。</p>
+  </section>
+
   <div class="note">
     <p>對照資料來自 Awakened PoE Trade 收錄的官方交易網站台服與國際服詞綴、物品資料，共約一萬兩千條詞綴、兩千多種基底、一千兩百多件傳奇，另外加上 3.30 的 164 種臟器（取自官方交易網站台服與國際服的物品清單）。</p>
-    <p>稀有物品的隨機名稱無法翻譯，預設輸出為「Imported Item」，基底與詞綴不受影響。</p>
+    <p>稀有物品的隨機名稱無法翻譯：中翻英時預設輸出為「Imported Item」，英翻中時保留英文名稱，基底與詞綴不受影響。紀錄只存在你自己的瀏覽器，不會上傳。</p>
   </div>
 </div>
 
 <script src="convert.js"></script>
-<script>
-(function () {
-  var SAMPLES = [
-"物品種類: 頭部\n稀有度: 稀有\n災難 王冠\n靈主之環\n--------\n品質: +20% (augmented)\n能量護盾: 250 (augmented)\n--------\n需求:\n等級: 69\n智慧: 154\n--------\n插槽: B-B-B-G\n--------\n物品等級: 86\n--------\n+55 最大能量護盾\n增加 80% 最大能量護盾\n+45 智慧\n+40% 冰冷與閃電抗性\n-10% 混沌抗性\n+12% 混沌抗性 (crafted)\n--------\n塑者之物",
-"物品種類: 腰帶\n稀有度: 傳奇\n獵首\n皮革腰帶\n--------\n需求:\n等級: 40\n--------\n物品等級: 85\n--------\n+32 最大生命 (implicit)\n--------\n+45 力量\n+40 敏捷\n+60 最大生命\n當你擊殺稀有怪物時，獲得它的詞綴 60 秒\n--------\n「一個人的榮耀之路，是用他人的屍體鋪成的」",
-"物品種類: 臟器\n高階 恐喙鳥之首\n--------\n頭\n--------\n物品等級: 1\n--------\n每秒對6公尺範圍內的敵人施加凋零，持續5秒 (implicit)\n--------\n將此物帶給城鎮或藏身處中的柳條人以將其附上。",
-"物品種類: 鞋子\n稀有度: 魔法\n活力的 異色鞋 之速度\n--------\n物品等級: 80\n--------\n+8% 火焰與冰冷抗性 (implicit)\n--------\n增加 25% 移動速度\n+70 最大生命"
-  ];
-  var RLABEL = { Unique: '傳奇', Rare: '稀有', Magic: '魔法', Normal: '普通', Gem: '寶石', Currency: '通貨', Viscera: '臟器' };
-  var $ = function (id) { return document.getElementById(id); };
-  var src = $('src'), out = $('out'), conv = null, sampleIdx = 0, isSample = true;
-
-  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-
-  ['optKeepName', 'optKeepUnknown'].forEach(function (id) {
-    $(id).checked = load(id) === '1';
-    $(id).addEventListener('change', function () { store(id, this.checked ? '1' : '0'); run(); });
-  });
-
-  function esc(s) { return s.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
-
-  function run() {
-    $('sampleTag').hidden = !isSample;
-    if (!conv) return;
-    var text = src.value;
-    if (!text.trim()) { out.textContent = ''; $('summary').innerHTML = ''; $('missed').hidden = true; return; }
-    var r = conv.convert(text, { keepName: $('optKeepName').checked, keepUnknown: $('optKeepUnknown').checked });
-    out.textContent = r.text;
-    var rep = r.report, chips = [];
-    if (rep.rarity) chips.push('<span class="chip r-' + rep.rarity + '">' + (RLABEL[rep.rarity] || rep.rarity) + '</span>');
-    if (rep.base) chips.push('<span class="chip">' + esc((rep.rarity === 'Unique' && rep.name ? rep.name + ' · ' : '') + rep.base) + '</span>');
-    chips.push('<span class="chip good">已翻譯 ' + rep.ok + ' 行</span>');
-    if (rep.missed.length) chips.push('<span class="chip bad">未翻譯 ' + rep.missed.length + ' 行</span>');
-    $('summary').innerHTML = chips.join('');
-    $('missed').hidden = !rep.missed.length;
-    $('missedList').innerHTML = rep.missed.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
-  }
-
-  src.addEventListener('input', function () { isSample = false; run(); });
-  $('btnClear').addEventListener('click', function () { src.value = ''; isSample = false; run(); src.focus(); });
-  $('btnSample').addEventListener('click', function () { sampleIdx = (sampleIdx + 1) % SAMPLES.length; src.value = SAMPLES[sampleIdx]; isSample = true; run(); });
-  $('btnCopy').addEventListener('click', function () {
-    var t = out.textContent;
-    if (!t) return;
-    function ok() { $('toast').textContent = '已複製'; setTimeout(function () { $('toast').textContent = ''; }, 1800); }
-    function fallback() {
-      var range = document.createRange(); range.selectNodeContents(out);
-      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      $('toast').textContent = '已選取，請按 Ctrl+C';
-    }
-    try { navigator.clipboard.writeText(t).then(ok, fallback); } catch (e) { fallback(); }
-  });
-
-  src.value = SAMPLES[0];
-  run();
-
-  fetch('data.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-    conv = new PoeConverter(d);
-    $('status').innerHTML = '對照資料：<b>' + Object.keys(d.stats).length.toLocaleString() + '</b> 條詞綴 · <b>' +
-      Object.keys(d.bases).length.toLocaleString() + '</b> 種基底 · <b>' + Object.keys(d.uniques).length.toLocaleString() + '</b> 件傳奇';
-    run();
-  }).catch(function (e) {
-    $('status').textContent = '對照資料載入失敗，請重新整理頁面。';
-  });
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// POE1 台服裝備文字 → Path of Building 可匯入的英文文字
+// POE1 台服裝備文字 ⇄ Path of Building 英文文字（中→英、英→中）
 (function (root) {
   'use strict';
   var NUM = /(?<![\d.#])[+-]?(?:#|\d+(?:\.\d+)?)/g;
@@ -51,14 +51,24 @@
     this.visceraNames = Object.keys(this.viscera).sort(function (a, b) { return b.length - a.length; });
     // 基底名稱依長度排序，供魔法物品名稱中尋找
     this.baseNames = Object.keys(this.bases).sort(function (a, b) { return b.length - a.length; });
+    // 英→中 反向表
+    this.statsEn = data.statsEn || {};
+    var inv = function (o, f) { var r = {}; Object.keys(o).forEach(function (k) { var v = f ? f(o[k]) : o[k]; if (!(v in r)) r[v] = k; }); return r; };
+    this.basesEn = inv(this.bases);
+    this.uniquesEn = inv(this.uniques, function (v) { return v[0]; });
+    this.gemsEn = inv(this.gems);
+    this.visceraEn = inv(this.viscera);
+    this.baseNamesEn = Object.keys(this.basesEn).sort(function (a, b) { return b.length - a.length; });
+    this.visceraNamesEn = Object.keys(this.visceraEn).sort(function (a, b) { return b.length - a.length; });
   }
 
-  Converter.prototype.translateStat = function (line) {
+  Converter.prototype.translateStat = function (line, table) {
+    table = table || this.stats;
     var raw = line;
     // 進階複製（Ctrl+Alt+C）的數值範圍：+45(40-49) → +45
     var clean = raw.replace(/\(\.\.\.\)|（\.\.\.）/g, '').replace(/\((?:[+-]?\d+(?:\.\d+)?)[-–](?:[+-]?\d+(?:\.\d+)?)\)/g, '')
       .replace(/\s*—\s*無法使用的值\s*$/, '').trim();
-    var hit = this.stats[key(clean)];
+    var hit = table[key(clean)];
     if (!hit) return null;
     var vals = [];
     var m; NUMV.lastIndex = 0;
@@ -239,6 +249,141 @@
       if (outSec.length) { out.push('--------'); out = out.concat(outSec); }
     }
     return { text: out.join('\n'), report: report };
+  };
+
+  // ===================== 英文 → 中文 =====================
+  function invert(o) { var r = {}; Object.keys(o).forEach(function (k) { if (!(o[k] in r)) r[o[k]] = k; }); return r; }
+  var RARITY_ZH = invert(RARITY);
+  var PROPMAP_ZH = {};
+  PROPS.forEach(function (p) { if (!(p[1] in PROPMAP_ZH)) PROPMAP_ZH[p[1]] = p[0]; });
+  var LINES_ZH = invert(LINES);
+  LINES_ZH['Requirements:'] = '需求:';
+  var VISCERA_LINES_ZH = invert(VISCERA_LINES);
+  var ATTR_ZH = { Str: '力量', Dex: '敏捷', Int: '智慧', Strength: '力量', Dexterity: '敏捷', Intelligence: '智慧' };
+
+  Converter.prototype.findEnName = function (name, names, table) {
+    var n = name.trim();
+    if (table[n]) return table[n];
+    for (var i = 0; i < names.length; i++) {
+      if (names[i].length >= 4 && n.indexOf(names[i]) !== -1) return table[names[i]];
+    }
+    return null;
+  };
+
+  Converter.prototype.convertEnToZh = function (text, opts) {
+    opts = opts || {};
+    var self = this;
+    var sections = [[]];
+    text.replace(/\r/g, '').split('\n').forEach(function (l) {
+      if (/^-{4,}\s*$/.test(l)) sections.push([]);
+      else sections[sections.length - 1].push(l.replace(/\s+$/, ''));
+    });
+    sections = sections.map(function (s) { return s.filter(function (l) { return l.trim() !== ''; }); })
+      .filter(function (s) { return s.length; });
+    var out = [];
+    var report = { ok: 0, missed: [], name: '', base: '', rarity: '' };
+    if (!sections.length) return { text: '', report: report };
+
+    var head = sections[0], hi = 0, itemClass = '', rarity = '';
+    var cm = head[0] && head[0].match(/^Item Class:\s*(.+)$/);
+    if (cm) { itemClass = cm[1].trim(); hi++; }
+    var rm = head[hi] && head[hi].match(/^Rarity:\s*(.+)$/);
+    if (rm) { rarity = rm[1].trim(); rarity = rarity.charAt(0).toUpperCase() + rarity.slice(1).toLowerCase(); hi++; }
+    var names = head.slice(hi);
+    var isViscera = itemClass === 'Viscera';
+    report.rarity = isViscera ? 'Viscera' : rarity;
+    var nameLine = names[0] || '', baseLine = names[1] || '';
+
+    if (isViscera) {
+      out.push('物品種類: 臟器');
+      var v = this.findEnName(nameLine, this.visceraNamesEn, this.visceraEn);
+      var pre = /^Lesser /.test(nameLine) ? '低階 ' : (/^Greater /.test(nameLine) ? '高階 ' : '');
+      if (!v) report.missed.push(nameLine);
+      out.push(v ? pre + v : nameLine); report.base = v || nameLine;
+    } else {
+      out.push('稀有度: ' + (RARITY_ZH[rarity] || rarity || '稀有'));
+      if (rarity === 'Unique' || rarity === 'Relic') {
+        var u = this.uniquesEn[nameLine.trim()];
+        var b = baseLine ? this.findEnName(baseLine, this.baseNamesEn, this.basesEn) : null;
+        if (!u) report.missed.push(nameLine);
+        out.push(u || nameLine); if (baseLine) out.push(b || baseLine);
+        report.name = u || nameLine; report.base = b || baseLine;
+      } else if (rarity === 'Rare' && names.length >= 2) {
+        var b2 = this.findEnName(baseLine, this.baseNamesEn, this.basesEn);
+        if (!b2) report.missed.push(baseLine);
+        out.push(nameLine); out.push(b2 || baseLine);
+        report.name = nameLine; report.base = b2 || baseLine;
+      } else if (rarity === 'Gem') {
+        var g = this.gemsEn[nameLine.trim()];
+        if (!g) report.missed.push(nameLine);
+        out.push(g || nameLine); report.base = g || nameLine;
+      } else {
+        var b3 = this.findEnName(nameLine.replace(/^Superior /, ''), this.baseNamesEn, this.basesEn);
+        if (!b3) report.missed.push(nameLine);
+        out.push(b3 || nameLine); report.base = b3 || nameLine;
+      }
+    }
+
+    for (var s = 1; s < sections.length; s++) {
+      var sec = sections[s], outSec = [], pendingTag = '';
+      for (var j = 0; j < sec.length; j++) {
+        var line = sec[j].trim();
+        if (/^\{.*\}$/.test(line)) {
+          pendingTag = /Master Crafted/.test(line) ? 'crafted' : (/Fractured/.test(line) ? 'fractured' : (/Implicit/.test(line) ? 'implicit' : ''));
+          continue;
+        }
+        if (isViscera && VISCERA_LINES_ZH[line]) { outSec.push(VISCERA_LINES_ZH[line]); report.ok++; continue; }
+        if (LINES_ZH[line]) { outSec.push(LINES_ZH[line]); report.ok++; continue; }
+
+        var done = false;
+        for (var span = 3; span >= 2 && !done; span--) {
+          if (j + span > sec.length) continue;
+          var chunk = sec.slice(j, j + span).map(function (x) { return x.trim(); });
+          var tagM = chunk[span - 1].match(TAGS);
+          var tr = self.translateStat(chunk.map(function (x) { return x.replace(TAGS, ''); }).join('\n'), self.statsEn);
+          if (tr) {
+            var tg = tagM ? ' (' + tagM[1] + ')' : (pendingTag ? ' (' + pendingTag + ')' : '');
+            tr.split('\n').forEach(function (x) { outSec.push(x + tg); });
+            report.ok += span; j += span - 1; done = true;
+          }
+        }
+        if (done) continue;
+
+        var tagM1 = line.match(TAGS);
+        var t1 = self.translateStat(line.replace(TAGS, ''), self.statsEn);
+        if (t1) {
+          outSec.push(t1 + (tagM1 ? ' (' + tagM1[1] + ')' : (pendingTag ? ' (' + pendingTag + ')' : ''))); report.ok++; continue;
+        }
+
+        var pm = line.match(/^([^:]+):\s*(.*)$/);
+        if (pm && PROPMAP_ZH[pm[1].trim()]) { outSec.push(PROPMAP_ZH[pm[1].trim()] + ': ' + pm[2]); report.ok++; continue; }
+        if (pm && pm[1].trim() === 'Item Class') continue;
+
+        var rq = line.match(/^Requires\s+(.+)$/);
+        if (rq) {
+          var parts = rq[1].split(/,\s*/).map(function (p) {
+            var lv = p.match(/^Level\s+(\d+)/);
+            if (lv) return '等級 ' + lv[1];
+            var at = p.match(/^(\d+)\s+(\w+)/);
+            if (at && ATTR_ZH[at[2]]) return at[1] + ' ' + ATTR_ZH[at[2]];
+            return p;
+          });
+          outSec.push('需求: ' + parts.join(', ')); report.ok++; continue;
+        }
+
+        report.missed.push(line);
+        if (opts.keepUnknown) outSec.push(line);
+      }
+      if (outSec.length) { out.push('--------'); out = out.concat(outSec); }
+    }
+    return { text: out.join('\n'), report: report };
+  };
+
+  // 判斷貼上的文字是英文還是中文
+  Converter.detect = function (text) {
+    if (/^(Item Class|Rarity):/m.test(text)) return 'en';
+    if (/^(物品種類|稀有度)[:：]/m.test(text)) return 'zh';
+    return /[一-鿿]/.test(text) ? 'zh' : 'en';
   };
 
   root.PoeConverter = Converter;

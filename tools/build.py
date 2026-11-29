@@ -17,6 +17,7 @@ def load(f):
     return r
 en=load(f'{D}/en.stats.ndjson'); zh=load(f'{D}/cmn-Hant.stats.ndjson')
 stats={}; prio={}
+statsEn={}; prioEn={}
 def ispseudo(s):
     ids=s.get('trade',{}).get('ids',{})
     return all(k in('pseudo',) for k in ids) or 'mercenary' in s
@@ -37,6 +38,12 @@ for ref,zl in zh.items():
             p=(2 if ispseudo(zs) else 0)+(1 if 'value' in m else 0)
             k=key(m['string']).strip()
             if not k: continue
+            ke=key(cand['string']).strip()
+            if ke and not (ke in statsEn and prioEn[ke]<=p):
+                mke=mask(cand['string']); zt=m['string'].strip()
+                if 'value' in m: mke='0'*len(mke)
+                statsEn[ke]=[zt,mke] if '0' in mke else [zt]
+                prioEn[ke]=p
             if k in stats and prio[k]<=p: continue
             mk=mask(m['string'])
             # english number placeholders must equal count of '1' in mask unless value-matcher
@@ -53,5 +60,5 @@ for l,e in zip(open(f'{D}/cmn-Hant.items.ndjson',encoding='utf8'),[None]*99999):
     elif ns=='GEM': gems[d['name']]=d['refName']
     elif ns=='DIVINATION_CARD': bases[d['name']]=d['refName']
 viscera=json.load(open(f'{D}/viscera.json',encoding='utf8'))
-json.dump({'stats':stats,'bases':bases,'uniques':uniques,'gems':gems,'viscera':viscera},open(OUT,'w',encoding='utf8'),ensure_ascii=False,separators=(',',':'))
-print(len(stats),len(bases),len(uniques),len(gems),len(viscera))
+json.dump({'stats':stats,'bases':bases,'uniques':uniques,'gems':gems,'viscera':viscera,'statsEn':statsEn},open(OUT,'w',encoding='utf8'),ensure_ascii=False,separators=(',',':'))
+print(len(stats),len(bases),len(uniques),len(gems),len(viscera),len(statsEn))

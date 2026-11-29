@@ -1,6 +1,6 @@
 # POE 裝備轉 POB
 
-把 Path of Exile 1（台服繁中）遊戲內複製的裝備文字，轉成 Path of Building 可匯入的英文。
+把 Path of Exile 1（台服繁中）遊戲內複製的裝備文字，轉成 Path of Building 可匯入的英文；也能把英文裝備文字翻回中文。
 
 ## 使用方式
 
@@ -10,10 +10,14 @@
 
 支援稀有、魔法、普通、傳奇裝備、寶石，以及 3.30 的臟器（Viscera）。
 
+- **英文 → 中文**：上方切換「英文 → 中文」，或直接貼上英文，會自動判斷方向。
+- **紀錄**：自動保留最近 10 筆翻譯（存在自己瀏覽器的 localStorage），可以載入、單筆刪除或全部清除。
+
 ## 檔案
 
 - `docs/index.html`：網頁（GitHub Pages 從 `docs/` 發佈）
-- `docs/convert.js`：轉換邏輯
+- `docs/convert.js`：轉換邏輯（中→英、英→中）
+- `docs/app.js`：網頁互動與紀錄功能
 - `docs/data.json`：中英對照資料（由 `tools/build.py` 產生）
 - `tools/fetch_data.sh`：重新下載資料並產生 `data.json`
 - `tools/update_viscera.py`：更新臟器中英名稱
