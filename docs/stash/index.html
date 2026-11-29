@@ -7,9 +7,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=JetBrains+Mono:wght@400&display=swap">
 <style>
+/* 版面：上方狀態列與總值，左欄分頁價值與紀錄，右欄物品明細；手機改為上下堆疊 */
 :root {
   --bg: #f5f4f1; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b665d; --line: #dedad2;
-  --accent: #a55a1f; --accent-ink: #ffffff; --warn: #b0452c; --code-bg: #faf9f6;
+  --accent: #a55a1f; --accent-ink: #ffffff; --gold: #8a6a00; --up: #2f7d4f; --down: #b0452c;
+  --warn: #b0452c; --warn-bg: #fbeee9; --code-bg: #faf9f6; --bar: #e9dccf; --manual: #3f5fb0;
   --f-display: "Noto Serif TC", "Songti TC", serif;
   --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -17,80 +19,600 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #15140f; --panel: #1e1c17; --ink: #ece7dc; --muted: #a29b8c; --line: #36322a;
-    --accent: #d9843f; --accent-ink: #1a1209; --warn: #ef8a6f; --code-bg: #191712; color-scheme: dark;
+    --accent: #d9843f; --accent-ink: #1a1209; --gold: #e2c84a; --up: #6fc68f; --down: #ef8a6f;
+    --warn: #ef8a6f; --warn-bg: #3a2119; --code-bg: #191712; --bar: #3a3024; --manual: #8aa6f0; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #15140f; --panel: #1e1c17; --ink: #ece7dc; --muted: #a29b8c; --line: #36322a;
-  --accent: #d9843f; --accent-ink: #1a1209; --warn: #ef8a6f; --code-bg: #191712; color-scheme: dark;
+  --accent: #d9843f; --accent-ink: #1a1209; --gold: #e2c84a; --up: #6fc68f; --down: #ef8a6f;
+  --warn: #ef8a6f; --warn-bg: #3a2119; --code-bg: #191712; --bar: #3a3024; --manual: #8aa6f0; color-scheme: dark;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.7 var(--f-body); padding: 28px 16px 48px; }
-.wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 22px; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body); padding: 24px 16px 48px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; }
 h1 { font-family: var(--f-display); font-size: 1.75rem; margin: 0; }
 h1 small { font-family: var(--f-body); font-weight: 400; font-size: .9rem; color: var(--muted); margin-left: .5em; }
-h2 { font-family: var(--f-display); font-size: 1.15rem; margin: 0 0 8px; }
-nav a { color: var(--muted); font-size: .9rem; }
-section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
-.bm { display: inline-block; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 700;
-  padding: 8px 18px; border-radius: 8px; cursor: grab; }
-ol { margin: 0; padding-left: 1.4em; }
-li + li { margin-top: 6px; }
+h2 { font-family: var(--f-display); font-size: 1.1rem; margin: 0 0 10px; }
+nav a, a { color: var(--accent); }
+nav { font-size: .9rem; }
+section, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+button { font: inherit; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+input, select { font: inherit; background: var(--code-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+label { color: var(--muted); font-size: .88rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+.err { color: var(--warn); }
+.banner { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: .9rem; }
+.num { font-variant-numeric: tabular-nums; }
+
+.controls { display: grid; gap: 10px; }
+.status { font-size: .88rem; color: var(--muted); min-height: 1.5em; }
+.dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: var(--muted); margin-right: .35em; vertical-align: .05em; }
+.dot.on { background: var(--up); }
+.dot.busy { background: var(--accent); animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .3; } }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.kpi .label { font-size: .82rem; color: var(--muted); }
+.kpi .value { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.kpi .value.gold { color: var(--gold); }
+.kpi .sub { font-size: .82rem; color: var(--muted); }
+.up { color: var(--up); } .down { color: var(--down); }
+
+.main { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.side { display: grid; gap: 18px; }
+
+.tabvals { display: grid; gap: 6px; }
+.tabval { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: .9rem; }
+.tabval .bar { grid-column: 1 / -1; height: 5px; background: var(--bar); border-radius: 3px; overflow: hidden; }
+.tabval .bar i { display: block; height: 100%; background: var(--accent); }
+.tabval .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tabpick { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
+.tabpick label { color: var(--ink); display: flex; gap: 4px; align-items: center; }
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; font-size: .8rem; position: sticky; top: 0; background: var(--panel); }
+td.name { text-align: left; white-space: normal; }
+td.name span { display: inline-flex; gap: 6px; align-items: center; }
+td.name img { width: 24px; height: 24px; object-fit: contain; flex: none; }
+td.name .u { color: var(--accent); }
+td.price button { border: 0; background: none; padding: 0 2px; color: inherit; text-decoration: underline dotted var(--muted); font-variant-numeric: tabular-nums; }
+td.price.m button { color: var(--manual); }
+td.price input { width: 80px; text-align: right; }
+.tablewrap { max-height: 70vh; overflow: auto; }
+.hist td, .hist th { font-size: .85rem; }
+
+.setup ol { margin: 0; padding-left: 1.4em; }
+.setup li + li { margin-top: 6px; }
 code, textarea { font-family: var(--f-mono); font-size: .82rem; font-variant-ligatures: none; }
-textarea { width: 100%; height: 76px; background: var(--code-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
-button { font: inherit; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 12px; cursor: pointer; }
-.muted { color: var(--muted); font-size: .9rem; }
-.warn { color: var(--warn); }
-ul { margin: 0; padding-left: 1.2em; }
+textarea { width: 100%; height: 70px; background: var(--code-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
+details summary { cursor: pointer; color: var(--muted); }
+ul.notes { margin: 0; padding-left: 1.2em; font-size: .88rem; color: var(--muted); }
 </style>
 </head>
 <body>
 <div class="wrap">
   <nav><a href="../">← POE 裝備轉 POB</a></nav>
-  <h1>倉庫估價 <small>POE1 台服 · 書籤小工具</small></h1>
+  <header>
+    <h1>倉庫估價 <small>POE1 台服</small></h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">檢查資料橋接腳本…</span></div>
+  </header>
 
-  <section>
-    <h2>1. 安裝書籤</h2>
-    <p>把下面的按鈕<b>拖到瀏覽器的書籤列</b>（Chrome 按 <code>Ctrl+Shift+B</code> 顯示書籤列）。</p>
-    <p><a class="bm" id="bm" href="#" title="拖到書籤列">POE 倉庫估價</a></p>
-    <p class="muted">拖不動的話：新增一個書籤，名稱隨意，網址貼上這段：</p>
-    <textarea id="code" readonly></textarea>
-    <p><button id="copy" type="button">複製</button> <span class="muted" id="copied"></span></p>
-  </section>
-
-  <section>
-    <h2>2. 使用方式</h2>
+  <!-- 沒偵測到橋接腳本時顯示 -->
+  <section class="setup" id="setup" hidden>
+    <h2>第一次使用：安裝資料橋接腳本</h2>
+    <p class="small muted">一般網頁不能跨網站讀資料，所以需要一個小腳本，讓這一頁能用你在 pathofexile.tw 的登入狀態讀倉庫。只要裝一次。</p>
     <ol>
-      <li>到 <a href="https://pathofexile.tw/" target="_blank" rel="noopener">pathofexile.tw</a> 登入，停在任何一頁（例如交易市集），點書籤。右上角會出現估價面板。</li>
-      <li>第一次用先按「從 poepricer 更新價格」，會打開 poepricer；在那個分頁<b>再點一次書籤</b>，價格就會傳回來（6 小時內不必重抓）。如果它沒有自動回到原本的分頁，會帶著價格跳到 pathofexile.tw，到了再點一次書籤即可。</li>
-      <li>確認帳號（會自動帶入，格式像 <code>名稱#1234</code>）和聯盟，按「讀取分頁」，勾選要算的分頁，按「開始估價」。</li>
-      <li>點任何一個單價可以手動改價，會記住；清空就恢復預設。</li>
+      <li>安裝瀏覽器擴充 <a href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener">Tampermonkey</a>（Edge、Firefox 也有同名擴充）。</li>
+      <li>Chrome 使用者：到 <code>chrome://extensions</code>，打開 Tampermonkey 的「詳細資料」，開啟「<b>允許使用者指令碼</b>」（較新版 Chrome 必須開這個）。</li>
+      <li>點 <a id="installLink" href="poe-stash-bridge.user.js">安裝資料橋接腳本</a>，Tampermonkey 會跳出安裝畫面，按「安裝」。</li>
+      <li>到 <a href="https://pathofexile.tw/" target="_blank" rel="noopener">pathofexile.tw</a> 登入，回到這頁重新整理。第一次讀取時 Tampermonkey 可能會問是否允許連線到 pathofexile.tw 與 poepricer，選「永遠允許」。</li>
     </ol>
   </section>
 
+  <section class="controls" id="controls" hidden>
+    <div class="row">
+      <label>帳號 <input type="text" id="account" placeholder="名稱#1234" size="18"></label>
+      <label>聯盟 <select id="league"></select></label>
+      <label>自動同步 <select id="auto">
+        <option value="0">關閉</option><option value="15">每 15 分鐘</option>
+        <option value="30">每 30 分鐘</option><option value="60">每 60 分鐘</option>
+      </select></label>
+      <button class="primary" id="syncBtn">立即同步</button>
+      <button id="tabsBtn">選擇分頁</button>
+    </div>
+    <div id="tabpickBox" hidden>
+      <div class="row small"><span class="muted">勾選要估價的分頁（改完按「立即同步」）</span>
+        <button id="allBtn">全選</button><button id="noneBtn">全不選</button></div>
+      <div class="tabpick" id="tabpick"></div>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+  </section>
+
+  <div class="kpis" id="kpis" hidden>
+    <div class="card kpi"><div class="label">倉庫總值（混沌石）</div><div class="value gold num" id="kTotal">—</div><div class="sub" id="kDelta"></div></div>
+    <div class="card kpi"><div class="label">約合神聖石</div><div class="value num" id="kDiv">—</div><div class="sub" id="kDivRate"></div></div>
+    <div class="card kpi"><div class="label">物品</div><div class="value num" id="kItems">—</div><div class="sub" id="kUnpriced"></div></div>
+    <div class="card kpi"><div class="label">上次同步</div><div class="value num" id="kSync">—</div><div class="sub" id="kPrice"></div></div>
+  </div>
+
+  <div class="main" id="main" hidden>
+    <div class="side">
+      <section>
+        <h2>各分頁價值</h2>
+        <div class="tabvals" id="tabvals"></div>
+      </section>
+      <section>
+        <h2>總值紀錄</h2>
+        <table class="hist"><thead><tr><th style="text-align:left">時間</th><th>總值(混)</th><th>變化</th></tr></thead><tbody id="hist"></tbody></table>
+        <p class="small muted" style="margin:8px 0 0">每次同步記一筆，保留最近 500 筆。</p>
+      </section>
+    </div>
+    <section>
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">物品明細</h2>
+        <div class="row">
+          <input type="search" id="q" placeholder="搜尋物品" size="12">
+          <label><input type="checkbox" id="showUnpriced"> 顯示沒價格的</label>
+        </div>
+      </div>
+      <div class="tablewrap">
+        <table><thead><tr><th style="text-align:left">物品</th><th>數量</th><th>單價(混)</th><th>小計(混)</th></tr></thead><tbody id="rows"></tbody></table>
+      </div>
+      <p class="small muted" style="margin:8px 0 0">點單價可以手動改（藍色是手動價，清空恢復）。</p>
+    </section>
+  </div>
+
   <section>
-    <h2>安全與限制</h2>
-    <ul>
-      <li>工具只在官網頁面裡、用你自己的登入狀態讀倉庫，<b>不會讀取或傳送 POESESSID</b>，也沒有任何後端伺服器。倉庫內容和價格只存在你自己的瀏覽器。</li>
-      <li class="warn">任何網站或人要你提供 POESESSID 都不要給：它等於你帳號的登入狀態。</li>
-      <li>讀倉庫用的是官網倉庫頁本身使用的舊式介面，不是正式公開的 API，GGG 隨時可能更改。工具會依官方回傳的限速放慢請求，分頁很多時要等一下。</li>
-      <li>價格來自 <a href="https://www.poepricer.com/" target="_blank" rel="noopener">poepricer</a> 公開顯示的台服參考價：通貨取自官方通貨交易所，傳奇取自公開交易倉庫（不分連線、腐化等版本）。寶石、稀有裝備、地圖目前沒有價格。估值只是參考，不代表能立刻賣出。</li>
-      <li>本工具與 Grinding Gear Games、poepricer 無關。</li>
+    <h2>說明與限制</h2>
+    <ul class="notes">
+      <li>倉庫用你在 pathofexile.tw 的登入狀態讀取，<b>不會讀取或傳送 POESESSID</b>，也沒有後端伺服器；倉庫內容、價格與紀錄只存在你自己的瀏覽器。任何人要你提供 POESESSID 都不要給。</li>
+      <li>橋接腳本只允許對固定幾個唯讀網址發出 GET（倉庫、聯盟清單、帳號頁、poepricer 價格），無法對帳號做任何修改。</li>
+      <li>讀倉庫用的是官網倉庫頁本身使用的舊式介面，不是正式公開的 API，GGG 隨時可能更改。請求會依官方回傳的限速自動放慢。</li>
+      <li>價格來自 <a href="https://www.poepricer.com/" target="_blank" rel="noopener">poepricer</a> 公開顯示的台服參考價，超過 1 小時才重抓：通貨取自官方通貨交易所，傳奇取自公開交易倉庫（不分連線、腐化等版本）。寶石、稀有裝備、地圖目前沒有價格。估值只是參考。</li>
+      <li>自動同步只在這個分頁開著時進行。本工具與 Grinding Gear Games、poepricer 無關。</li>
     </ul>
+    <details style="margin-top:10px">
+      <summary>不想裝擴充？改用書籤（每次手動點）</summary>
+      <p class="small">把這段存成書籤網址，在 pathofexile.tw 登入後點它，估價面板會疊在官網頁面上。</p>
+      <textarea id="bmcode" readonly></textarea>
+    </details>
   </section>
 </div>
+
 <script>
 (() => {
-  const src = new URL('stash.js', location.href).href;
-  const code = "javascript:(()=>{const s=document.createElement('script');s.src='" + src + "?t='+Date.now();document.body.appendChild(s)})();";
-  document.getElementById('bm').href = code;
-  document.getElementById('bm').addEventListener('click', e => { e.preventDefault(); document.getElementById('copied').textContent = '請用拖的，或複製下面那段'; });
-  document.getElementById('code').value = code;
-  document.getElementById('copy').addEventListener('click', async () => {
-    const msg = document.getElementById('copied');
-    try { await navigator.clipboard.writeText(code); msg.textContent = '已複製'; }
-    catch { document.getElementById('code').select(); msg.textContent = '請按 Ctrl+C 複製'; }
+  'use strict';
+  const LS = 'poeStash:';
+  const TW = 'https://pathofexile.tw';
+  const PRICER = 'https://www.poepricer.com';
+  const PRICE_MAX_AGE = 60 * 60e3;     // 價格表超過 1 小時才重抓
+  const HIST_MAX = 500;
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(LS + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); return true; } catch { return false; } },
+  };
+
+  // 書籤備用方案
+  $('bmcode').value = "javascript:(()=>{const s=document.createElement('script');s.src='" + new URL('stash.js', location.href).href + "?t='+Date.now();document.body.appendChild(s)})();";
+
+  // ---------- 橋接 ----------
+  const bridge = { ok: false, version: null, seq: 0, pending: new Map() };
+  window.addEventListener('message', ev => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data;
+    if (!d || d.source !== 'poeStashBridge') return;
+    if (d.type === 'hello') { if (!bridge.ok) { bridge.ok = true; bridge.version = d.version; onBridge(); } }
+    else if (d.type === 'res') { const cb = bridge.pending.get(d.id); if (cb) { bridge.pending.delete(d.id); cb(d); } }
   });
+
+  function bget(url) {
+    return new Promise((resolve, reject) => {
+      const id = ++bridge.seq;
+      const timer = setTimeout(() => { bridge.pending.delete(id); reject(new Error('橋接腳本沒有回應')); }, 45000);
+      bridge.pending.set(id, d => { clearTimeout(timer); resolve(d); });
+      window.postMessage({ source: 'poeStashPage', type: 'req', id, url }, location.origin);
+    });
+  }
+
+  function headerGetter(raw) {
+    const h = {};
+    for (const line of (raw || '').split(/\r?\n/)) {
+      const i = line.indexOf(':');
+      if (i > 0) h[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+    }
+    return name => h[name.toLowerCase()] || null;
+  }
+
+  // ---------- 限速（依官方 X-Rate-Limit 標頭） ----------
+  const policies = {};
+  async function waitFor(key) {
+    const p = policies[key];
+    if (!p || !p.rules.length) return;
+    for (;;) {
+      const now = Date.now();
+      let wait = 0;
+      for (const [max, period] of p.rules) {
+        const allow = max > 3 ? max - 1 : max;
+        const win = p.hist.filter(t => now - t < period * 1000);
+        if (win.length >= allow) wait = Math.max(wait, win[win.length - allow] + period * 1000 - now + 500);
+      }
+      if (wait <= 0) return;
+      if (wait > 1500) setStatus(`官方限速中，等待 ${Math.ceil(wait / 1000)} 秒…`, 'busy');
+      await sleep(Math.min(wait, 1000));
+    }
+  }
+
+  async function rlGet(key, url) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await waitFor(key);
+      const p = policies[key] || (policies[key] = { rules: [], hist: [] });
+      p.hist.push(Date.now());
+      if (p.hist.length > 300) p.hist.splice(0, p.hist.length - 300);
+      const r = await bget(url);
+      if (r.error) throw new Error(r.error);
+      const get = headerGetter(r.headers);
+      const names = (get('x-rate-limit-rules') || '').split(',').map(s => s.trim()).filter(Boolean);
+      const rules = [], states = [];
+      for (const n of names) {
+        const rs = get('x-rate-limit-' + n), ss = (get('x-rate-limit-' + n + '-state') || '').split(',');
+        if (!rs) continue;
+        rs.split(',').forEach((x, i) => { const a = x.split(':').map(Number); rules.push([a[0], a[1]]); states.push(Number((ss[i] || '0').split(':')[0]) || 0); });
+      }
+      if (rules.length) {
+        p.rules = rules;
+        const now = Date.now();
+        rules.forEach(([, period], i) => {
+          const mine = p.hist.filter(t => now - t < period * 1000).length;
+          for (let k = mine; k < states[i]; k++) p.hist.push(now);
+        });
+        p.hist.sort((a, b) => a - b);
+      }
+      if (r.status === 429) {
+        const ra = Number(get('retry-after')) || 60;
+        setStatus(`被官方限速，${ra} 秒後重試…`, 'busy');
+        await sleep(ra * 1000 + 500);
+        continue;
+      }
+      return r;
+    }
+    throw new Error('請求一直被限速，請稍後再試');
+  }
+
+  async function getJSON(key, url) {
+    const r = await rlGet(key, url);
+    let j = null;
+    try { j = JSON.parse(r.text); } catch { /* 不是 JSON */ }
+    if (r.status < 200 || r.status >= 300 || (j && j.error) || !j) {
+      const e = new Error(j && j.error ? j.error.message : 'HTTP ' + r.status);
+      e.status = r.status; throw e;
+    }
+    return j;
+  }
+
+  // ---------- 官網 ----------
+  const normAccount = s => s.trim().replace(/-(\d{4})$/, '#$1');
+
+  async function detectAccount() {
+    const r = await bget(TW + '/my-account');
+    if (r.status !== 200) return '';
+    const m = (r.text || '').match(/\/account\/view-profile\/([^"'?<>\/#]+)/);
+    return m ? normAccount(decodeURIComponent(m[1])) : '';
+  }
+
+  const stashUrl = (account, league, i, tabs) => TW + '/character-window/get-stash-items?' +
+    new URLSearchParams({ accountName: account, realm: 'pc', league, tabs: tabs ? '1' : '0', tabIndex: String(i) });
+
+  async function getTabList(account, league) {
+    const j = await getJSON('stash', stashUrl(account, league, 0, true));
+    const out = [];
+    const walk = ts => { for (const t of ts || []) { if (t.children && t.children.length) walk(t.children); else if (!t.hidden) out.push({ i: t.i, n: t.n, type: t.type || '' }); } };
+    walk(j.tabs);
+    return out;
+  }
+
+  // ---------- 價格 ----------
+  const table = league => store.get('table:' + league, null);
+  const manual = league => store.get('manual:' + league, {});
+
+  async function refreshPrices() {
+    setStatus('從 poepricer 更新價格…', 'busy');
+    const g = async url => { const r = await bget(url); if (r.error) throw new Error(r.error); if (r.status !== 200) throw new Error('poepricer 回應 HTTP ' + r.status); return JSON.parse(r.text); };
+    const { league } = await g(PRICER + '/api/v1/poe1/league/latest');
+    const L = encodeURIComponent(league);
+    const prices = {};
+    let divine = null;
+    for (const c of await g(`${PRICER}/api/v1/poe1/currency/latest?league=${L}`)) {
+      const v = c.price && c.price.chaosPer1;
+      if (c.name && v != null && isFinite(v)) prices[c.name] = v;
+      if (c.code === 'divine' || c.name === '神聖石') divine = v;
+    }
+    prices['混沌石'] = 1;
+    const best = {};
+    for (const u of await g(`${PRICER}/api/v1/poe1/unique/latest?league=${L}`)) {
+      const v = u.price && u.price.chaosEquivalent != null ? u.price.chaosEquivalent : u.medianChaos;
+      if (!u.name || v == null || !isFinite(v) || u.priceStatus === 'expired') continue;
+      if (!best[u.name] || (u.listingCount || 0) > best[u.name].n) best[u.name] = { v, n: u.listingCount || 0 };
+    }
+    for (const [k, b] of Object.entries(best)) if (prices[k] == null) prices[k] = b.v;
+    store.set('table:' + league, { league, t: Date.now(), divine, prices });
+    return league;
+  }
+
+  function priceOf(league, name) {
+    const m = manual(league);
+    if (m[name] != null) return { chaos: m[name], manual: true };
+    const t = table(league);
+    return t && t.prices[name] != null ? { chaos: t.prices[name] } : null;
+  }
+
+  function summarize(items) {
+    const by = new Map();
+    for (const it of items) {
+      const name = it.frameType === 3 && it.name ? it.name : (it.typeLine || it.baseType || '');
+      if (!name) continue;
+      const cur = by.get(name) || { name, qty: 0, icon: it.icon || '', unique: it.frameType === 3 };
+      cur.qty += it.stackSize || 1;
+      by.set(name, cur);
+    }
+    return [...by.values()];
+  }
+
+  // ---------- 狀態 ----------
+  const state = { syncing: false, leagues: [], tabs: [] };
+  function setStatus(text, kind) {
+    $('status').textContent = text;
+    $('status').classList.toggle('err', kind === 'err');
+    $('dot').className = 'dot' + (kind === 'busy' ? ' busy' : bridge.ok ? ' on' : '');
+  }
+  function banner(text) { $('banner').hidden = !text; $('banner').innerHTML = text || ''; }
+
+  const fmt = v => v == null ? '—' : v >= 100 ? Math.round(v).toLocaleString() : v >= 1 ? String(+v.toFixed(1)) : String(+v.toFixed(3));
+  const ago = t => { const s = (Date.now() - t) / 1000; return s < 90 ? '剛剛' : s < 5400 ? Math.round(s / 60) + ' 分鐘前' : s < 129600 ? Math.round(s / 3600) + ' 小時前' : Math.round(s / 86400) + ' 天前'; };
+  const hhmm = t => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+
+  function computeTotals(league, snap) {
+    const t = table(league);
+    const divine = (priceOf(league, '神聖石') || {}).chaos || (t && t.divine) || null;
+    const all = new Map();
+    const perTab = snap.tabs.map(tab => {
+      let v = 0;
+      for (const it of tab.items) {
+        const p = priceOf(league, it.name);
+        if (p) v += p.chaos * it.qty;
+        const a = all.get(it.name) || Object.assign({}, it, { qty: 0 });
+        a.qty += it.qty; all.set(it.name, a);
+      }
+      return { n: tab.n, v };
+    });
+    let total = 0, unpriced = 0;
+    const rows = [...all.values()].map(r => {
+      const p = priceOf(league, r.name);
+      const sub = p ? p.chaos * r.qty : null;
+      if (sub != null) total += sub; else unpriced++;
+      return { r, p, sub };
+    });
+    return { total, divine, perTab, rows, unpriced };
+  }
+
+  // ---------- 畫面 ----------
+  function render() {
+    const league = $('league').value;
+    const snap = store.get('snap:' + league, null);
+    const t = table(league);
+    $('kPrice').textContent = t ? `價格表 ${ago(t.t)}更新` : '還沒有價格表';
+    if (!snap) { $('kpis').hidden = false; $('main').hidden = true; $('kSync').textContent = '尚未同步'; return; }
+    const c = computeTotals(league, snap);
+    $('kpis').hidden = false; $('main').hidden = false;
+    $('kTotal').textContent = fmt(c.total);
+    $('kDiv').textContent = c.divine ? (c.total / c.divine).toFixed(2) : '—';
+    $('kDivRate').textContent = c.divine ? `1 神聖 = ${Math.round(c.divine)} 混` : '';
+    $('kItems').textContent = c.rows.length.toLocaleString() + ' 種';
+    $('kUnpriced').textContent = `${c.unpriced} 種沒有價格`;
+    $('kSync').textContent = hhmm(snap.t);
+
+    const hist = store.get('hist:' + league, []);
+    const prev = hist.length > 1 ? hist[hist.length - 2] : null;
+    const d = prev ? c.total - prev.total : null;
+    $('kDelta').innerHTML = d == null ? '' : `比上次 <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))}</span>`;
+
+    const maxTab = Math.max(1, ...c.perTab.map(x => x.v));
+    const tv = $('tabvals'); tv.textContent = '';
+    for (const x of c.perTab.slice().sort((a, b) => b.v - a.v)) {
+      const el = document.createElement('div'); el.className = 'tabval';
+      const n = document.createElement('span'); n.className = 'name'; n.textContent = x.n;
+      const v = document.createElement('span'); v.className = 'num'; v.textContent = fmt(x.v);
+      const bar = document.createElement('div'); bar.className = 'bar';
+      const fill = document.createElement('i'); fill.style.width = (x.v / maxTab * 100).toFixed(1) + '%';
+      bar.appendChild(fill); el.append(n, v, bar); tv.appendChild(el);
+    }
+
+    const hb = $('hist'); hb.textContent = '';
+    hist.slice(-12).reverse().forEach((h, i, arr) => {
+      const p = arr[i + 1];
+      const tr = document.createElement('tr');
+      const dd = p ? h.total - p.total : null;
+      tr.innerHTML = `<td style="text-align:left">${hhmm(h.t)}</td><td>${fmt(h.total)}</td><td class="${dd == null ? 'muted' : dd >= 0 ? 'up' : 'down'}">${dd == null ? '—' : (dd >= 0 ? '+' : '−') + fmt(Math.abs(dd))}</td>`;
+      hb.appendChild(tr);
+    });
+
+    const q = $('q').value.trim();
+    const show = $('showUnpriced').checked;
+    const tb = $('rows'); tb.textContent = '';
+    c.rows.sort((a, b) => (b.sub || 0) - (a.sub || 0) || b.r.qty - a.r.qty);
+    for (const { r, p, sub } of c.rows) {
+      if (sub == null && !show) continue;
+      if (q && !r.name.includes(q)) continue;
+      const tr = document.createElement('tr');
+      const tdN = document.createElement('td'); tdN.className = 'name';
+      const sp = document.createElement('span');
+      if (r.icon) { const im = document.createElement('img'); im.src = r.icon; im.alt = ''; im.loading = 'lazy'; sp.appendChild(im); }
+      const nm = document.createElement('span'); nm.textContent = r.name; if (r.unique) nm.className = 'u';
+      sp.appendChild(nm); tdN.appendChild(sp);
+      const tdQ = document.createElement('td'); tdQ.textContent = r.qty.toLocaleString();
+      const tdU = document.createElement('td'); tdU.className = 'price' + (p && p.manual ? ' m' : '');
+      const b = document.createElement('button'); b.textContent = fmt(p ? p.chaos : null);
+      b.title = p && p.manual ? '手動價，點擊修改' : '點擊手動設定價格';
+      b.onclick = () => editPrice(tdU, league, r.name, p ? p.chaos : null);
+      tdU.appendChild(b);
+      const tdS = document.createElement('td'); tdS.textContent = fmt(sub); if (sub == null) tdS.className = 'muted';
+      tr.append(tdN, tdQ, tdU, tdS); tb.appendChild(tr);
+    }
+  }
+
+  function editPrice(td, league, name, cur) {
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.step = 'any'; inp.min = '0'; inp.placeholder = '自動';
+    inp.value = cur != null ? String(+cur.toFixed(4)) : '';
+    td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
+    let done = false;
+    const commit = save => {
+      if (done) return; done = true;
+      if (save) {
+        const m = manual(league);
+        const v = inp.value.trim();
+        if (v === '') delete m[name]; else if (isFinite(+v)) m[name] = +v;
+        store.set('manual:' + league, m);
+      }
+      render();
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); });
+    inp.addEventListener('blur', () => commit(true));
+  }
+
+  function renderTabPick() {
+    const league = $('league').value;
+    const sel = store.get('tabs:' + league, []);
+    const box = $('tabpick'); box.textContent = '';
+    for (const t of state.tabs) {
+      const l = document.createElement('label');
+      const c = document.createElement('input'); c.type = 'checkbox'; c.value = t.i; c.checked = sel.includes(t.i);
+      c.onchange = () => store.set('tabs:' + league, [...box.querySelectorAll('input:checked')].map(x => +x.value));
+      l.append(c, document.createTextNode(t.n || '#' + t.i));
+      box.appendChild(l);
+    }
+  }
+
+  // ---------- 同步 ----------
+  async function sync() {
+    if (state.syncing || !bridge.ok) return;
+    state.syncing = true; $('syncBtn').disabled = true; banner('');
+    const league = $('league').value;
+    try {
+      const t = table(league);
+      if (!t || Date.now() - t.t > PRICE_MAX_AGE) {
+        try { await refreshPrices(); }
+        catch (e) { if (!t) throw new Error('讀不到 poepricer 價格：' + e.message); }
+      }
+      let account = normAccount($('account').value);
+      if (!account) {
+        setStatus('偵測帳號…', 'busy');
+        account = await detectAccount();
+        if (!account) throw Object.assign(new Error('nologin'), { status: 401 });
+      }
+      $('account').value = account; store.set('account', account);
+
+      setStatus('讀取分頁清單…', 'busy');
+      state.tabs = await getTabList(account, league);
+      let sel = store.get('tabs:' + league, null);
+      const valid = new Set(state.tabs.map(x => x.i));
+      if (!sel) $('tabpickBox').hidden = false;   // 第一次：打開分頁清單讓使用者確認
+      if (!sel) sel = state.tabs.filter(x => /Currency|Fragment|Essence|Delve|Blight|Delirium|Ultimatum|Divination|Unique/i.test(x.type)).map(x => x.i);
+      sel = sel.filter(i => valid.has(i));
+      store.set('tabs:' + league, sel);
+      renderTabPick();
+      if (!sel.length) { $('tabpickBox').hidden = false; throw new Error('還沒有勾選要估價的分頁'); }
+
+      const tabs = [];
+      for (let k = 0; k < sel.length; k++) {
+        const meta = state.tabs.find(x => x.i === sel[k]);
+        setStatus(`讀取分頁 ${k + 1}/${sel.length}：${meta ? meta.n : ''}`, 'busy');
+        const j = await getJSON('stash', stashUrl(account, league, sel[k], false));
+        tabs.push({ i: sel[k], n: meta ? meta.n : '#' + sel[k], items: summarize(j.items || []) });
+      }
+      const snap = { t: Date.now(), league, tabs };
+      if (!store.set('snap:' + league, snap)) throw new Error('瀏覽器儲存空間不足，存不了倉庫資料');
+      const c = computeTotals(league, snap);
+      const hist = store.get('hist:' + league, []);
+      hist.push({ t: snap.t, total: Math.round(c.total * 100) / 100 });
+      store.set('hist:' + league, hist.slice(-HIST_MAX));
+      store.set('lastSync', snap.t);
+      render();
+      setStatus(`同步完成 ${hhmm(snap.t)}` + nextText());
+    } catch (e) {
+      if (e.status === 401 || e.status === 403 || e.message === 'nologin') {
+        banner('讀不到倉庫：請先到 <a href="https://pathofexile.tw/" target="_blank" rel="noopener">pathofexile.tw</a> 登入，確認帳號名稱（含 #數字）與聯盟正確，再按「立即同步」。');
+        setStatus('需要登入 pathofexile.tw', 'err');
+      } else setStatus('同步失敗：' + e.message, 'err');
+    } finally {
+      state.syncing = false; $('syncBtn').disabled = false;
+    }
+  }
+
+  function nextText() {
+    const m = +$('auto').value;
+    return m ? `，${m} 分鐘後自動再同步` : '';
+  }
+
+  // 自動同步：分頁開著時每 30 秒檢查一次是否到時間
+  setInterval(() => {
+    const m = +$('auto').value;
+    if (!m || state.syncing || !bridge.ok) return;
+    const last = store.get('lastSync', 0);
+    if (Date.now() - last >= m * 60e3) sync();
+  }, 30e3);
+
+  // ---------- 初始化 ----------
+  async function onBridge() {
+    $('setup').hidden = true; $('controls').hidden = false;
+    setStatus(`資料橋接腳本 v${bridge.version} 已連線`);
+    $('account').value = store.get('account', '');
+    $('auto').value = String(store.get('auto', 30));
+    try {
+      const j = await getJSON('misc', TW + '/api/trade/data/leagues');
+      state.leagues = j.result.map(l => l.id);
+    } catch (e) { setStatus('讀不到聯盟清單：' + e.message, 'err'); }
+    const sel = $('league');
+    for (const id of state.leagues) { const o = document.createElement('option'); o.value = o.textContent = id; sel.appendChild(o); }
+    const saved = store.get('league', '');
+    if (saved && state.leagues.includes(saved)) sel.value = saved;
+    render();
+    sync();   // 打開頁面就同步一次
+  }
+
+  $('syncBtn').onclick = () => sync();
+  $('tabsBtn').onclick = () => { $('tabpickBox').hidden = !$('tabpickBox').hidden; };
+  $('allBtn').onclick = () => { $('tabpick').querySelectorAll('input').forEach(c => { c.checked = true; }); store.set('tabs:' + $('league').value, state.tabs.map(x => x.i)); };
+  $('noneBtn').onclick = () => { $('tabpick').querySelectorAll('input').forEach(c => { c.checked = false; }); store.set('tabs:' + $('league').value, []); };
+  $('league').onchange = () => { store.set('league', $('league').value); state.tabs = []; renderTabPick(); render(); };
+  $('account').onchange = () => { $('account').value = normAccount($('account').value); store.set('account', $('account').value); };
+  $('auto').onchange = () => { store.set('auto', +$('auto').value); setStatus('自動同步：' + ($('auto').selectedOptions[0].textContent)); };
+  $('q').oninput = render;
+  $('showUnpriced').onchange = render;
+
+  // 腳本是 document-start 執行，通常已經先打招呼；再問一次，1.5 秒內沒回應就顯示安裝說明
+  window.postMessage({ source: 'poeStashPage', type: 'ping' }, location.origin);
+  setTimeout(() => {
+    if (bridge.ok) return;
+    $('setup').hidden = false;
+    setStatus('沒有偵測到資料橋接腳本');
+    // 沒有橋接時仍可看上次的結果
+    const league = store.get('league', '');
+    if (league) { const o = document.createElement('option'); o.value = o.textContent = league; $('league').appendChild(o); render(); }
+  }, 1500);
 })();
 </script>
 </body>

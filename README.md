@@ -13,12 +13,15 @@
 - **英文 → 中文**：上方切換「英文 → 中文」，或直接貼上英文，會自動判斷方向。
 - **紀錄**：自動保留最近 10 筆翻譯（存在自己瀏覽器的 localStorage），可以載入、單筆刪除或全部清除。
 
-## 倉庫估價（書籤小工具）
+## 倉庫估價
 
-網頁 `stash/` 提供一個書籤：在 pathofexile.tw 登入後點它，會用你自己的登入狀態讀倉庫，再依 poepricer 公開的台服參考價估算總值。不需要 POESESSID、沒有後端，資料只存在自己的瀏覽器。詳細用法見 <https://kevinzheng81.github.io/poe-pob-converter/stash/>。
+`docs/stash/` 是獨立的倉庫估價頁：<https://kevinzheng81.github.io/poe-pob-converter/stash/>。
 
-- `docs/stash/index.html`：安裝與說明頁
-- `docs/stash/stash.js`：書籤載入的腳本（在 pathofexile.tw 讀倉庫、在 poepricer.com 讀價格）
+裝一次 Tampermonkey 和資料橋接腳本（`docs/stash/poe-stash-bridge.user.js`）後，打開估價頁就會用你在 pathofexile.tw 的登入狀態讀倉庫、從 poepricer 更新台服參考價，分頁開著時依設定每 15/30/60 分鐘自動重新同步，並記錄每次的總值。不需要 POESESSID、沒有後端，資料只存在自己的瀏覽器。
+
+- `docs/stash/index.html`：估價頁（含安裝說明）
+- `docs/stash/poe-stash-bridge.user.js`：Tampermonkey 腳本，只允許對固定幾個唯讀網址發出 GET
+- `docs/stash/stash.js`：不裝擴充時的書籤備用方案（面板疊在官網上）
 
 ## 檔案
 
