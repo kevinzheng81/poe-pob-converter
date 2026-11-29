@@ -13,6 +13,13 @@
 - **英文 → 中文**：上方切換「英文 → 中文」，或直接貼上英文，會自動判斷方向。
 - **紀錄**：自動保留最近 10 筆翻譯（存在自己瀏覽器的 localStorage），可以載入、單筆刪除或全部清除。
 
+## 倉庫估價（書籤小工具）
+
+網頁 `stash/` 提供一個書籤：在 pathofexile.tw 登入後點它，會用你自己的登入狀態讀倉庫，再依 poepricer 公開的台服參考價估算總值。不需要 POESESSID、沒有後端，資料只存在自己的瀏覽器。詳細用法見 <https://kevinzheng81.github.io/poe-pob-converter/stash/>。
+
+- `docs/stash/index.html`：安裝與說明頁
+- `docs/stash/stash.js`：書籤載入的腳本（在 pathofexile.tw 讀倉庫、在 poepricer.com 讀價格）
+
 ## 檔案
 
 - `docs/index.html`：網頁（GitHub Pages 從 `docs/` 發佈）
