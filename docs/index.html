@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>POE 裝備轉 POB</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* 版面：左右兩欄（中文貼上 → 英文輸出），下方是未翻譯行清單；手機寬度改為上下堆疊 */
+:root {
+  --bg: #f5f4f1;
+  --panel: #ffffff;
+  --ink: #1d1c1a;
+  --muted: #6b665d;
+  --line: #dedad2;
+  --accent: #a55a1f;      /* 傳奇物品的橘褐色 */
+  --accent-ink: #ffffff;
+  --rare: #8a7300;        /* 稀有物品的黃 */
+  --magic: #3f5fb0;
+  --ok: #2f7d4f;
+  --warn: #b0452c;
+  --warn-bg: #fbeee9;
+  --code-bg: #faf9f6;
+  --f-display: "Noto Serif TC", "Songti TC", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", "Noto Sans TC", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15140f; --panel: #1e1c17; --ink: #ece7dc; --muted: #a29b8c; --line: #36322a;
+    --accent: #d9843f; --accent-ink: #1a1209; --rare: #e2c84a; --magic: #8aa6f0;
+    --ok: #6fc68f; --warn: #ef8a6f; --warn-bg: #3a2119; --code-bg: #191712;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15140f; --panel: #1e1c17; --ink: #ece7dc; --muted: #a29b8c; --line: #36322a;
+  --accent: #d9843f; --accent-ink: #1a1209; --rare: #e2c84a; --magic: #8aa6f0;
+  --ok: #6fc68f; --warn: #ef8a6f; --warn-bg: #3a2119; --code-bg: #191712;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+h1 { font-family: var(--f-display); font-size: 1.75rem; margin: 0; letter-spacing: .02em; text-wrap: balance; }
+h1 small { font-family: var(--f-body); font-weight: 400; font-size: .9rem; color: var(--muted); margin-left: .5em; letter-spacing: 0; }
+.status { font-size: .85rem; color: var(--muted); }
+.status b { color: var(--ink); font-weight: 500; }
+.steps { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--muted); font-size: .9rem; }
+.steps li::before { content: attr(data-n); display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; border: 1px solid var(--line); font-size: .75rem; margin-right: .45em; color: var(--ink); }
+kbd { font-family: var(--f-mono); font-size: .8em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 .35em; background: var(--panel); color: var(--ink); }
+
+.panes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .panes { grid-template-columns: 1fr; } }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-width: 0; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pane-head h2 { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; margin: 0; color: var(--muted); font-weight: 500; }
+.pane-head h2 span { text-transform: none; letter-spacing: 0; color: var(--ink); font-size: .95rem; margin-left: .4em; }
+textarea, pre.out {
+  font-family: var(--f-mono); font-size: 13px; line-height: 1.55; margin: 0; padding: 14px;
+  background: var(--code-bg); color: var(--ink); border: 0; width: 100%; min-height: 440px; resize: vertical;
+  border-radius: 0 0 8px 8px; white-space: pre-wrap; word-break: break-word; overflow: auto;
+}
+textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+button {
+  font: inherit; font-size: .85rem; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink); cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+button.primary:hover { filter: brightness(1.07); }
+.opts { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: .88rem; color: var(--muted); }
+.opts label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.opts input { accent-color: var(--accent); }
+
+.summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .88rem; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+.chip.r-Unique { color: var(--accent); border-color: currentColor; }
+.chip.r-Rare { color: var(--rare); border-color: currentColor; }
+.chip.r-Magic { color: var(--magic); border-color: currentColor; }
+.chip.r-Viscera { color: var(--warn); border-color: currentColor; }
+.chip.good { color: var(--ok); border-color: currentColor; }
+.chip.bad { color: var(--warn); border-color: currentColor; }
+.missed { background: var(--warn-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+.missed h3 { margin: 0 0 6px; font-size: .9rem; color: var(--warn); font-weight: 500; }
+.missed p { margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
+.missed ul { margin: 0; padding-left: 1.2em; font-family: var(--f-mono); font-size: 12.5px; }
+.note { font-size: .85rem; color: var(--muted); max-width: 75ch; }
+.note p { margin: 0 0 6px; }
+.toast { font-size: .82rem; color: var(--ok); min-width: 4em; }
+.sample-tag { font-size: .75rem; color: var(--muted); border: 1px dashed var(--line); padding: 0 6px; border-radius: 4px; }
+@media (prefers-reduced-motion: no-preference) { button { transition: filter .15s, border-color .15s; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>POE 裝備轉 POB <small>台服中文 → Path of Building 英文</small></h1>
+    <div class="status" id="status">載入對照資料中…</div>
+  </header>
+
+  <ol class="steps">
+    <li data-n="1">遊戲內滑鼠指著裝備按 <kbd>Ctrl</kbd>+<kbd>C</kbd>（或 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>）</li>
+    <li data-n="2">貼到左邊，右邊自動翻成英文</li>
+    <li data-n="3">按「複製英文」，到 POB 的 Items → Create custom → 貼上</li>
+  </ol>
+
+  <div class="panes">
+    <section class="pane">
+      <div class="pane-head">
+        <h2>輸入<span>遊戲複製的中文</span></h2>
+        <div class="btns">
+          <span class="sample-tag" id="sampleTag">範例</span>
+          <button id="btnSample" type="button">換範例</button>
+          <button id="btnClear" type="button">清空</button>
+        </div>
+      </div>
+      <textarea id="src" spellcheck="false" aria-label="中文裝備文字" placeholder="在這裡貼上 Ctrl+C 複製的裝備文字"></textarea>
+    </section>
+    <section class="pane">
+      <div class="pane-head">
+        <h2>輸出<span>POB 用的英文</span></h2>
+        <div class="btns">
+          <span class="toast" id="toast" aria-live="polite"></span>
+          <button id="btnCopy" class="primary" type="button">複製英文</button>
+        </div>
+      </div>
+      <pre class="out" id="out" tabindex="0" aria-label="英文裝備文字"></pre>
+    </section>
+  </div>
+
+  <div class="opts">
+    <label><input type="checkbox" id="optKeepName"> 保留中文稀有物品名稱</label>
+    <label><input type="checkbox" id="optKeepUnknown"> 輸出時保留無法翻譯的行</label>
+  </div>
+
+  <div class="summary" id="summary"></div>
+  <div class="missed" id="missed" hidden>
+    <h3>以下幾行沒有翻譯</h3>
+    <p>這些行沒有出現在輸出裡。傳奇物品的故事文字沒有影響，可以忽略；如果是詞綴，請在 POB 裡手動補上。</p>
+    <ul id="missedList"></ul>
+  </div>
+
+  <div class="note">
+    <p>對照資料來自 Awakened PoE Trade 收錄的官方交易網站台服與國際服詞綴、物品資料，共約一萬兩千條詞綴、兩千多種基底、一千兩百多件傳奇，另外加上 3.30 的 164 種臟器（取自官方交易網站台服與國際服的物品清單）。</p>
+    <p>稀有物品的隨機名稱無法翻譯，預設輸出為「Imported Item」，基底與詞綴不受影響。</p>
+  </div>
+</div>
+
+<script src="convert.js"></script>
+<script>
+(function () {
+  var SAMPLES = [
+"物品種類: 頭部\n稀有度: 稀有\n災難 王冠\n靈主之環\n--------\n品質: +20% (augmented)\n能量護盾: 250 (augmented)\n--------\n需求:\n等級: 69\n智慧: 154\n--------\n插槽: B-B-B-G\n--------\n物品等級: 86\n--------\n+55 最大能量護盾\n增加 80% 最大能量護盾\n+45 智慧\n+40% 冰冷與閃電抗性\n-10% 混沌抗性\n+12% 混沌抗性 (crafted)\n--------\n塑者之物",
+"物品種類: 腰帶\n稀有度: 傳奇\n獵首\n皮革腰帶\n--------\n需求:\n等級: 40\n--------\n物品等級: 85\n--------\n+32 最大生命 (implicit)\n--------\n+45 力量\n+40 敏捷\n+60 最大生命\n當你擊殺稀有怪物時，獲得它的詞綴 60 秒\n--------\n「一個人的榮耀之路，是用他人的屍體鋪成的」",
+"物品種類: 臟器\n高階 恐喙鳥之首\n--------\n頭\n--------\n物品等級: 1\n--------\n每秒對6公尺範圍內的敵人施加凋零，持續5秒 (implicit)\n--------\n將此物帶給城鎮或藏身處中的柳條人以將其附上。",
+"物品種類: 鞋子\n稀有度: 魔法\n活力的 異色鞋 之速度\n--------\n物品等級: 80\n--------\n+8% 火焰與冰冷抗性 (implicit)\n--------\n增加 25% 移動速度\n+70 最大生命"
+  ];
+  var RLABEL = { Unique: '傳奇', Rare: '稀有', Magic: '魔法', Normal: '普通', Gem: '寶石', Currency: '通貨', Viscera: '臟器' };
+  var $ = function (id) { return document.getElementById(id); };
+  var src = $('src'), out = $('out'), conv = null, sampleIdx = 0, isSample = true;
+
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  ['optKeepName', 'optKeepUnknown'].forEach(function (id) {
+    $(id).checked = load(id) === '1';
+    $(id).addEventListener('change', function () { store(id, this.checked ? '1' : '0'); run(); });
+  });
+
+  function esc(s) { return s.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  function run() {
+    $('sampleTag').hidden = !isSample;
+    if (!conv) return;
+    var text = src.value;
+    if (!text.trim()) { out.textContent = ''; $('summary').innerHTML = ''; $('missed').hidden = true; return; }
+    var r = conv.convert(text, { keepName: $('optKeepName').checked, keepUnknown: $('optKeepUnknown').checked });
+    out.textContent = r.text;
+    var rep = r.report, chips = [];
+    if (rep.rarity) chips.push('<span class="chip r-' + rep.rarity + '">' + (RLABEL[rep.rarity] || rep.rarity) + '</span>');
+    if (rep.base) chips.push('<span class="chip">' + esc((rep.rarity === 'Unique' && rep.name ? rep.name + ' · ' : '') + rep.base) + '</span>');
+    chips.push('<span class="chip good">已翻譯 ' + rep.ok + ' 行</span>');
+    if (rep.missed.length) chips.push('<span class="chip bad">未翻譯 ' + rep.missed.length + ' 行</span>');
+    $('summary').innerHTML = chips.join('');
+    $('missed').hidden = !rep.missed.length;
+    $('missedList').innerHTML = rep.missed.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
+  }
+
+  src.addEventListener('input', function () { isSample = false; run(); });
+  $('btnClear').addEventListener('click', function () { src.value = ''; isSample = false; run(); src.focus(); });
+  $('btnSample').addEventListener('click', function () { sampleIdx = (sampleIdx + 1) % SAMPLES.length; src.value = SAMPLES[sampleIdx]; isSample = true; run(); });
+  $('btnCopy').addEventListener('click', function () {
+    var t = out.textContent;
+    if (!t) return;
+    function ok() { $('toast').textContent = '已複製'; setTimeout(function () { $('toast').textContent = ''; }, 1800); }
+    function fallback() {
+      var range = document.createRange(); range.selectNodeContents(out);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      $('toast').textContent = '已選取，請按 Ctrl+C';
+    }
+    try { navigator.clipboard.writeText(t).then(ok, fallback); } catch (e) { fallback(); }
+  });
+
+  src.value = SAMPLES[0];
+  run();
+
+  fetch('data.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+    conv = new PoeConverter(d);
+    $('status').innerHTML = '對照資料：<b>' + Object.keys(d.stats).length.toLocaleString() + '</b> 條詞綴 · <b>' +
+      Object.keys(d.bases).length.toLocaleString() + '</b> 種基底 · <b>' + Object.keys(d.uniques).length.toLocaleString() + '</b> 件傳奇';
+    run();
+  }).catch(function (e) {
+    $('status').textContent = '對照資料載入失敗，請重新整理頁面。';
+  });
+})();
+</script>
+</body>
+</html>
