@@ -23,6 +23,10 @@
 - `docs/stash/poe-stash-bridge.user.js`：Tampermonkey 腳本，只允許對固定幾個唯讀網址發出 GET
 - `docs/stash/stash.js`：不裝擴充時的書籤備用方案（面板疊在官網上）
 
+## 物品過濾器
+
+`filters/` 是 3.30 物品過濾器（標準 / 嚴格 / 相容版），值錢物品有光柱、音效、小地圖圖示，垃圾隱藏。下載與安裝方法見 [filters/README.md](filters/README.md)。每週一自動依 NeverSink 最新分級重建。
+
 ## 檔案
 
 - `docs/index.html`：網頁（GitHub Pages 從 `docs/` 發佈）
