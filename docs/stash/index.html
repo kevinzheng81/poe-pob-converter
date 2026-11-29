@@ -289,9 +289,17 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
+  // 讀過的值留在記憶體，避免每個物品都重新解析整份價格表（之前每次操作會解析上千次，所以很卡）
+  const memo = new Map();
   const store = {
-    get(k, d) { try { const v = localStorage.getItem(LS + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); return true; } catch { return false; } },
+    get(k, d) {
+      if (memo.has(k)) { const v = memo.get(k); return v === undefined ? d : v; }
+      let v;
+      try { const raw = localStorage.getItem(LS + k); v = raw == null ? undefined : JSON.parse(raw); } catch { v = undefined; }
+      memo.set(k, v);
+      return v === undefined ? d : v;
+    },
+    set(k, v) { memo.set(k, v); try { localStorage.setItem(LS + k, JSON.stringify(v)); return true; } catch { return false; } },
   };
 
   $('bmcode').value = "javascript:(()=>{const s=document.createElement('script');s.src='" + new URL('stash.js', location.href).href + "?t='+Date.now();document.body.appendChild(s)})();";
@@ -924,7 +932,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     else { state.sortKey = th.dataset.k; state.sortDir = 'desc'; }
     store.set('sortKey', state.sortKey); store.set('sortDir', state.sortDir); render();
   };
-  $('q').oninput = render;
+  let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(render, 150); };
   $('showUnpriced').onchange = render;
 
   async function onBridge() {
