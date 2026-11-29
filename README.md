@@ -16,15 +16,18 @@
 - `docs/convert.js`：轉換邏輯
 - `docs/data.json`：中英對照資料（由 `tools/build.py` 產生）
 - `tools/fetch_data.sh`：重新下載資料並產生 `data.json`
+- `tools/update_viscera.py`：更新臟器中英名稱
 - `tools/data/viscera.json`：臟器中英名稱，取自官方交易網站台服與國際服的物品清單
 
-## 更新資料（改版後）
+## 資料自動更新
 
-```bash
-./tools/fetch_data.sh
-```
+`.github/workflows/update-data.yml` 每週一 04:00（台灣時間）會自動執行 `tools/fetch_data.sh`：
 
-臟器清單需要另外從 `https://pathofexile.tw/api/trade/data/items` 與 `https://www.pathofexile.com/api/trade/data/items` 的 `viscera` 分類依順序對照更新。
+1. 下載 Awakened PoE Trade 最新的中英詞綴、物品資料。
+2. 從官方交易網站台服與國際服抓臟器清單（`tools/update_viscera.py`），抓不到就沿用舊的。
+3. 重建 `docs/data.json`，有變動才提交，GitHub Pages 會跟著更新。
+
+想立刻更新，可以到 repo 的 Actions →「更新對照資料」→ Run workflow 手動執行。在自己電腦上也可以直接跑 `./tools/fetch_data.sh`。
 
 ## 資料來源
 
