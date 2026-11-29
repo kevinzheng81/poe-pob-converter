@@ -13,6 +13,10 @@
 - **英文 → 中文**：上方切換「英文 → 中文」，或直接貼上英文，會自動判斷方向。
 - **紀錄**：自動保留最近 10 筆翻譯（存在自己瀏覽器的 localStorage），可以載入、單筆刪除或全部清除。
 
+## POB 升級顧問
+
+`advisor/` 是 AI 升級分析工具：開一個標題以 `POB` 開頭的 Issue、貼上 POB 連結，GitHub Actions 會用 Path of Building 實算天賦、寶石、換裝與詞綴的效益，再由 Claude 提案、POB 驗證後寫成繁中報告留言回來。詳見 [advisor/README.md](advisor/README.md)。
+
 ## 倉庫估價
 
 `docs/stash/` 是獨立的倉庫估價頁：<https://kevinzheng81.github.io/poe-pob-converter/stash/>。
