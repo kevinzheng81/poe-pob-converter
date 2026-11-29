@@ -1,0 +1,114 @@
+name: POB 升級分析
+
+# 用法一：開一個 Issue，標題以「POB」開頭，內文貼上 pobb.in / pastebin / poe.ninja 連結（或 POB 匯出碼）
+#         → 跑完會把報告留言在該 Issue。
+# 用法二：Actions 頁面 → POB 升級分析 → Run workflow，貼上連結。報告在執行摘要與 artifact。
+# 需要在 repo Settings → Secrets → Actions 新增 ANTHROPIC_API_KEY；沒有的話只會產出純 POB 計算表格。
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      link:
+        description: POB 連結或匯出碼
+        required: true
+      no_ai:
+        description: 只跑 POB 計算，不呼叫 Claude
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: pob-advisor-${{ github.event.issue.number || github.run_id }}
+
+jobs:
+  analyze:
+    # 只接受 repo 擁有者開的 Issue，避免別人消耗你的 API 額度
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (startsWith(github.event.issue.title, 'POB') && github.event.issue.user.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安裝 LuaJIT
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq luajit luarocks liblua5.1-0-dev
+          sudo luarocks install luautf8
+
+      - name: 取得 POB 最新版本號
+        id: pobver
+        run: |
+          tag=$(git ls-remote --tags https://github.com/PathOfBuildingCommunity/PathOfBuilding.git \
+            | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: advisor/PathOfBuilding
+          key: pob-${{ steps.pobver.outputs.tag }}-${{ hashFiles('advisor/setup_pob.py') }}
+
+      - name: 準備 POB
+        run: python advisor/setup_pob.py advisor/PathOfBuilding --tag "${{ steps.pobver.outputs.tag }}"
+
+      - name: 安裝 Python 套件
+        run: pip install -r advisor/requirements.txt
+
+      - name: 分析
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          INPUT_LINK: ${{ github.event.inputs.link }}
+          NO_AI: ${{ github.event.inputs.no_ai }}
+        run: |
+          python - <<'EOF' > link.txt
+          import os, re
+          text = os.environ.get("INPUT_LINK") or os.environ.get("ISSUE_BODY") or ""
+          m = re.search(r"https?://(?:pobb\.in|pastebin\.com|poe\.ninja|maxroll\.gg)/\S+", text)
+          if m:
+              print(m.group(0).rstrip(").,>"))
+          else:
+              # 沒有連結就找最長的一段匯出碼
+              codes = re.findall(r"[A-Za-z0-9_\-+/=]{200,}", text)
+              print(max(codes, key=len) if codes else "")
+          EOF
+          if [ ! -s link.txt ] || [ -z "$(cat link.txt)" ]; then
+            echo "找不到 POB 連結或匯出碼" > report.md
+            exit 0
+          fi
+          flags=""
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ "$NO_AI" = "true" ]; then flags="--no-ai"; fi
+          python advisor/advisor.py "$(cat link.txt)" --pob advisor/PathOfBuilding --out report.md --json result.json $flags \
+            || { echo "分析失敗，請看 Actions 執行紀錄。" > report.md; exit 1; }
+
+      - name: 輸出報告
+        if: always()
+        run: |
+          [ -f report.md ] && cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pob-report
+          path: |
+            report.md
+            result.json
+          if-no-files-found: ignore
+
+      - name: 留言到 Issue
+        if: always() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f report.md ] || echo "分析失敗，請看 Actions 執行紀錄：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > report.md
+          gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body-file report.md
