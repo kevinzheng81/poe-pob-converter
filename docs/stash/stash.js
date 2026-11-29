@@ -118,8 +118,9 @@
     } catch { /* fall through */ }
     try {
       const html = await (await fetch('/my-account', { credentials: 'include' })).text();
-      const m = html.match(/\/account\/view-profile\/([^"'?<>\/]+)/);
-      if (m) return decodeURIComponent(m[1]);
+      // 個人檔案網址是「名稱-1234」，倉庫 API 要的是「名稱#1234」
+      const m = html.match(/\/account\/view-profile\/([^"'?<>\/#]+)/);
+      if (m) return decodeURIComponent(m[1]).replace(/-(\d{4})$/, '#$1');
     } catch { /* ignore */ }
     return '';
   }
@@ -325,7 +326,8 @@ td.price.m { color:#8aa6f0; }
   }
 
   async function loadTabs() {
-    const account = $('account').value.trim();
+    const account = $('account').value.trim().replace(/-(\d{4})$/, '#$1');
+    $('account').value = account;
     const league = $('league').value;
     if (!account) { setStatus('請先填帳號名稱（含 # 後面的數字）', true); return; }
     store.set('account', account); store.set('league', league);
