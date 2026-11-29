@@ -121,9 +121,26 @@ td.name img { width: 26px; height: 26px; object-fit: contain; flex: none; }
 td.name .u { color: var(--accent); }
 td.name small { display: block; color: var(--muted); font-size: .75rem; }
 tr.off td:not(.c) { opacity: .45; }
-td.price button { border: 0; background: none; padding: 0 2px; color: inherit; text-decoration: underline dotted var(--muted); font-variant-numeric: tabular-nums; }
-td.price.m button { color: var(--manual); }
-td.price input { width: 84px; text-align: right; }
+th.sort { cursor: pointer; user-select: none; }
+th.sort:hover { color: var(--ink); }
+th.sort[aria-sort="descending"]::after { content: " ▼"; font-size: .7em; }
+th.sort[aria-sort="ascending"]::after { content: " ▲"; font-size: .7em; }
+th.sort[aria-sort="descending"], th.sort[aria-sort="ascending"] { color: var(--ink); }
+td.trend { text-align: left; }
+td.trend button { border: 0; background: none; padding: 0; display: inline-flex; align-items: center; gap: 6px; color: inherit; font-variant-numeric: tabular-nums; }
+td.trend svg { width: 72px; height: 22px; display: block; }
+td.trend svg path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linejoin: round; }
+td.trend .up svg path, td.trend svg.up path { stroke: var(--up); }
+td.trend svg.down path { stroke: var(--down); }
+td.trend small { font-size: .78rem; min-width: 3.6em; text-align: right; }
+tr.detail td { background: var(--code-bg); text-align: left; padding: 10px 12px; white-space: normal; }
+tr.detail .dchart { position: relative; max-width: 640px; }
+tr.detail svg { display: block; width: 100%; height: 160px; overflow: visible; }
+tr.detail .gridline { stroke: var(--grid); stroke-width: 1; }
+tr.detail .axis { fill: var(--muted); font-size: 11px; font-family: var(--f-body); font-variant-numeric: tabular-nums; }
+tr.detail .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+tr.detail .pt { fill: var(--accent); stroke: var(--code-bg); stroke-width: 2; }
+tr.detail .tip { transform: translate(-50%, -115%); }
 .tablewrap { max-height: 72vh; overflow: auto; }
 
 .tabpick { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
@@ -230,12 +247,14 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
           <thead><tr>
             <th class="c" title="勾選才計入總值"><input type="checkbox" id="incHead" aria-label="目前篩選全部計入"></th>
             <th style="text-align:left">物品</th><th>數量</th>
-            <th>單價(混)</th><th>單價(神)</th><th>小計(混)</th><th>小計(神)</th>
+            <th class="sort" data-k="unit" title="點擊排序">單價(混)</th><th class="sort" data-k="unit" title="點擊排序">單價(神)</th>
+            <th class="sort" data-k="sub" title="點擊排序">小計(混)</th><th class="sort" data-k="sub" title="點擊排序">小計(神)</th>
+            <th style="text-align:left" title="點擊看大圖">價格趨勢</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <p class="small muted" style="margin:8px 0 0">取消勾選的物品不計入總值、分類、分頁價值與曲線（包含過去的紀錄）。點混沌單價可以手動改（藍色是手動價，清空恢復）。</p>
+      <p class="small muted" style="margin:8px 0 0">取消勾選的物品不計入總值、分類、分頁價值與曲線（包含過去的紀錄），並排在最下面。點欄位標題可排序，再點一次切換由大到小／由小到大。點價格趨勢可以展開大圖。</p>
     </section>
   </div>
 
@@ -378,7 +397,6 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
 
   // ================= 價格 =================
   const table = league => store.get('table:' + league, null);
-  const manual = league => store.get('manual:' + league, {});
   const excluded = league => new Set(store.get('excl:' + league, []));
   const saveExcluded = (league, set) => store.set('excl:' + league, [...set]);
 
@@ -387,7 +405,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     const g = async url => { const r = await bget(url); if (r.error) throw new Error(r.error); if (r.status !== 200) throw new Error('poepricer 回應 HTTP ' + r.status); return JSON.parse(r.text); };
     const { league } = await g(PRICER + '/api/v1/poe1/league/latest');
     const L = encodeURIComponent(league);
-    const prices = {}, cats = {};
+    const prices = {}, cats = {}, spark = {};
     let divine = null;
     for (const c of await g(`${PRICER}/api/v1/poe1/currency/latest?league=${L}`)) {
       const v = c.price && c.price.chaosPer1;
@@ -395,6 +413,8 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       if (v != null && isFinite(v)) prices[c.name] = v;
       if (c.category_label && c.category_id !== 'Uncategorized') cats[c.name] = c.category_label;
       if (c.code === 'divine' || c.name === '神聖石') divine = v;
+      const sl = c.sparkline;
+      if (sl && Array.isArray(sl.points) && sl.points.length > 1) spark[c.name] = { p: sl.points.map(x => +(+x).toPrecision(5)), m: sl.metric, pct: sl.changePct };
     }
     prices['混沌石'] = 1;
     if (!cats['混沌石']) cats['混沌石'] = '通貨';
@@ -405,12 +425,10 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       if (!best[u.name] || (u.listingCount || 0) > best[u.name].n) best[u.name] = { v, n: u.listingCount || 0 };
     }
     for (const [k, b] of Object.entries(best)) if (prices[k] == null) { prices[k] = b.v; cats[k] = UNIQUE_CAT; }
-    store.set('table:' + league, { league, t: Date.now(), divine, prices, cats, v: 2 });
+    store.set('table:' + league, { league, t: Date.now(), divine, prices, cats, spark, v: 3 });
     return league;
   }
   function priceOf(league, name) {
-    const m = manual(league);
-    if (m[name] != null) return { chaos: m[name], manual: true };
     const t = table(league);
     return t && t.prices[name] != null ? { chaos: t.prices[name] } : null;
   }
@@ -433,6 +451,36 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       by.set(name, cur);
     }
     return [...by.values()];
+  }
+
+  // ================= 單價紀錄 =================
+  // { 名稱: [[時間, 混沌單價], ...] }，每張價格表只記一次，每項最多 120 筆
+  function pushPriceHist(league, snap) {
+    const t = table(league);
+    if (!t) return;
+    const ph = store.get('ph:' + league, {});
+    const names = new Set(); for (const tab of snap.tabs) for (const it of tab.items) names.add(it.name);
+    for (const n of names) {
+      const v = t.prices[n]; if (v == null) continue;
+      const arr = ph[n] || (ph[n] = []);
+      if (arr.length && arr[arr.length - 1][0] === t.t) continue;
+      arr.push([t.t, +(+v).toPrecision(5)]);
+      if (arr.length > 120) arr.splice(0, arr.length - 120);
+    }
+    store.set('ph:' + league, ph);
+  }
+  // 趨勢資料：自己記到 3 筆以上用自己的，否則用 poepricer 的近期走勢
+  function trendOf(league, name) {
+    const own = (store.get('ph:' + league, {})[name] || []);
+    if (own.length >= 3) {
+      const first = own[0][1], last = own[own.length - 1][1];
+      return { src: 'own', pts: own.map(([t, v]) => ({ t, v })), pct: first ? (last - first) / first * 100 : null };
+    }
+    const t = table(league);
+    const sp = t && t.spark && t.spark[name];
+    if (sp) return { src: 'pricer', pts: sp.p.map((v, i) => ({ t: i, v })), pct: sp.pct, metric: sp.m };
+    if (own.length) { const first = own[0][1], last = own[own.length - 1][1]; return { src: 'own', pts: own.map(([t, v]) => ({ t, v })), pct: own.length > 1 && first ? (last - first) / first * 100 : null }; }
+    return null;
   }
 
   // ================= 紀錄 =================
@@ -468,7 +516,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
   }
 
   // ================= 狀態與格式 =================
-  const state = { syncing: false, tabs: [], unit: store.get('unit', 'd'), range: store.get('range', 168), tabSel: '', catSel: '' };
+  const state = { syncing: false, tabs: [], unit: store.get('unit', 'd'), range: store.get('range', 168), tabSel: '', catSel: '', sortKey: store.get('sortKey', 'sub'), sortDir: store.get('sortDir', 'desc'), open: null };
   function setStatus(text, kind) {
     $('status').textContent = text;
     $('status').classList.toggle('err', kind === 'err');
@@ -577,7 +625,15 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       (!q || x.r.name.includes(q)) &&
       (!state.catSel || x.cat === state.catSel) &&
       (state.tabSel === '' || x.r.tabs.has(+state.tabSel)));
-    visible.sort((a, b) => (b.sub || 0) - (a.sub || 0) || b.r.qty - a.r.qty);
+    const key = state.sortKey, dir = state.sortDir === 'asc' ? 1 : -1;
+    const val = x => key === 'unit' ? (x.p ? x.p.chaos : null) : x.sub;
+    visible.sort((a, b) => {
+      if (a.inc !== b.inc) return a.inc ? -1 : 1;               // 不計入的排最後
+      const va = val(a), vb = val(b);
+      if ((va == null) !== (vb == null)) return va == null ? 1 : -1;   // 沒價格的排後面
+      return (va != null && va !== vb ? (va - vb) * dir : 0) || b.r.qty - a.r.qty;
+    });
+    for (const th of document.querySelectorAll('th.sort')) th.setAttribute('aria-sort', th.dataset.k === key ? (dir > 0 ? 'ascending' : 'descending') : 'none');
     state.visibleNames = visible.map(x => x.r.name);
     const incCount = visible.filter(x => x.inc).length;
     $('incHead').checked = visible.length > 0 && incCount === visible.length;
@@ -598,32 +654,84 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       const nm = el('span', r.unique ? 'u' : '', r.name); nm.appendChild(el('small', '', cat));
       sp.appendChild(nm); tdN.appendChild(sp);
       const tdQ = el('td', '', r.qty.toLocaleString());
-      const tdU = el('td', 'price' + (p && p.manual ? ' m' : ''));
-      const b = el('button', '', fmt(p ? p.chaos : null));
-      b.title = p && p.manual ? '手動價，點擊修改' : '點擊手動設定價格';
-      b.onclick = () => editPrice(tdU, league, r.name, p ? p.chaos : null);
-      tdU.appendChild(b);
+      const tdU = el('td', p ? '' : 'muted', fmt(p ? p.chaos : null));
       const tdUD = el('td', p ? '' : 'muted', p && c.div ? fmtD(p.chaos / c.div) : '—');
       const tdS = el('td', sub == null ? 'muted' : '', fmt(sub));
       const tdSD = el('td', sub == null ? 'muted' : '', sub != null && c.div ? fmtD(sub / c.div) : '—');
-      tr.append(tdC, tdN, tdQ, tdU, tdUD, tdS, tdSD);
+      const tdT = el('td', 'trend');
+      const tr8 = trendOf(league, r.name);
+      if (tr8 && tr8.pts.length > 1) {
+        const b = el('button'); b.title = '點擊展開價格趨勢';
+        const cls = tr8.pct == null || Math.abs(tr8.pct) < 0.5 ? '' : tr8.pct > 0 ? 'up' : 'down';
+        b.appendChild(sparkSvg(tr8.pts.map(x => x.v), cls));
+        b.appendChild(el('small', cls, tr8.pct == null ? '' : (tr8.pct > 0 ? '+' : '') + tr8.pct.toFixed(1) + '%'));
+        b.onclick = () => { state.open = state.open === r.name ? null : r.name; render(); };
+        tdT.appendChild(b);
+      } else tdT.appendChild(el('span', 'muted small', '—'));
+      tr.append(tdC, tdN, tdQ, tdU, tdUD, tdS, tdSD, tdT);
       frag.appendChild(tr);
+      if (state.open === r.name && tr8) {
+        const dr = el('tr', 'detail'); const td = el('td'); td.colSpan = 8;
+        td.appendChild(el('div', 'small muted', `${r.name} 單價走勢（` + (tr8.src === 'own' ? `本工具每次更新價格時記錄，共 ${tr8.pts.length} 筆` : `poepricer 提供的近期走勢，單位：${tr8.metric === 'divine' ? '神聖石' : '混沌石'}；本工具自己記滿 3 筆後改用自己的紀錄`) + '）'));
+        const box = el('div', 'dchart'); td.appendChild(box); dr.appendChild(td); frag.appendChild(dr);
+        requestAnimationFrame(() => detailChart(box, tr8, c.div));
+      }
     }
     tb.appendChild(frag);
   }
 
-  function editPrice(td, league, name, cur) {
-    const inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = '0'; inp.placeholder = '自動';
-    inp.value = cur != null ? String(+cur.toFixed(4)) : '';
-    td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
-    let done = false;
-    const commit = save => {
-      if (done) return; done = true;
-      if (save) { const m = manual(league); const v = inp.value.trim(); if (v === '') delete m[name]; else if (isFinite(+v)) m[name] = +v; store.set('manual:' + league, m); }
-      render();
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+
+  function sparkSvg(vals, cls) {
+    const W = 72, H = 22, min = Math.min(...vals), max = Math.max(...vals), rg = max - min || 1;
+    const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, class: cls || '', 'aria-hidden': 'true' });
+    svg.appendChild(mk('path', { d: vals.map((v, i) => `${i ? 'L' : 'M'}${(i / (vals.length - 1) * (W - 2) + 1).toFixed(1)},${(H - 2 - (v - min) / rg * (H - 4)).toFixed(1)}`).join('') }));
+    return svg;
+  }
+
+  function detailChart(box, tr, div) {
+    const svg = mk('svg', { role: 'img', 'aria-label': '單價走勢' });
+    const tip = el('div', 'tip'); tip.hidden = true;
+    box.append(svg, tip);
+    const W = Math.max(260, box.clientWidth), H = 160, m = { l: 52, r: 10, t: 10, b: 22 };
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const own = tr.src === 'own';
+    const ys = tr.pts.map(p => p.v);
+    const ticks = niceTicks(Math.min(...ys), Math.max(...ys), 3);
+    const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    const t0 = tr.pts[0].t, t1 = tr.pts[tr.pts.length - 1].t;
+    const X = t => m.l + (t - t0) / (t1 - t0 || 1) * (W - m.l - m.r);
+    const Y = v => m.t + (1 - (v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
+    const unit = own ? '混' : (tr.metric === 'divine' ? '神' : '混');
+    const f = v => unit === '神' ? fmtD(v) : fmt(v);
+    for (const tk of ticks) {
+      svg.appendChild(mk('line', { x1: m.l, x2: W - m.r, y1: Y(tk), y2: Y(tk), class: 'gridline' }));
+      svg.appendChild(mk('text', { x: m.l - 6, y: Y(tk) + 4, 'text-anchor': 'end', class: 'axis' }, f(tk)));
+    }
+    const lab = t => own ? hhmm(t) : (t === t1 ? '最新' : '');
+    svg.appendChild(mk('text', { x: X(t0), y: H - 5, 'text-anchor': 'start', class: 'axis' }, own ? hhmm(t0) : '較早'));
+    svg.appendChild(mk('text', { x: X(t1), y: H - 5, 'text-anchor': 'end', class: 'axis' }, lab(t1)));
+    svg.appendChild(mk('path', { d: tr.pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(''), class: 'line' }));
+    for (const p of tr.pts) {
+      const cpt = mk('circle', { cx: X(p.t), cy: Y(p.v), r: 3.5, class: 'pt' });
+      svg.appendChild(cpt);
+    }
+    const hit = mk('rect', { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: 'transparent' });
+    svg.appendChild(hit);
+    const show = ev => {
+      const rect = svg.getBoundingClientRect();
+      const px = (ev.clientX - rect.left) * (W / rect.width);
+      let best = tr.pts[0];
+      for (const p of tr.pts) if (Math.abs(X(p.t) - px) < Math.abs(X(best.t) - px)) best = p;
+      tip.hidden = false;
+      const extra = own && div && unit === '混' ? `（${fmtD(best.v / div)} 神）` : '';
+      tip.textContent = (own ? hhmm(best.t) + '　' : '') + f(best.v) + ' ' + unit + extra;
+      tip.style.left = Math.min(Math.max(X(best.t) * rect.width / W, 70), rect.width - 70) + 'px';
+      tip.style.top = (Y(best.v) * rect.height / H) + 'px';
     };
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); });
-    inp.addEventListener('blur', () => commit(true));
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+    hit.addEventListener('pointerleave', () => { tip.hidden = true; });
   }
 
   // ---------- 曲線 ----------
@@ -669,8 +777,6 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     const m = { l: 52, r: 10, t: 10, b: 24 };
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.textContent = '';
-    const NS = 'http://www.w3.org/2000/svg';
-    const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
     if (!pts.length) { svg.appendChild(mk('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle', class: 'empty' }, '這個時間範圍還沒有紀錄')); return; }
 
     const ys = pts.map(p => conv(p.total));
@@ -742,7 +848,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     const league = $('league').value;
     try {
       const t = table(league);
-      if (!t || !t.cats || Date.now() - t.t > PRICE_MAX_AGE) {
+      if (!t || !t.spark || Date.now() - t.t > PRICE_MAX_AGE) {
         try { await refreshPrices(); }
         catch (e) { if (!t) throw new Error('讀不到 poepricer 價格：' + e.message); }
       }
@@ -775,6 +881,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       const snap = { t: Date.now(), league, tabs };
       if (!store.set('snap:' + league, snap)) throw new Error('瀏覽器儲存空間不足，存不了倉庫資料');
       pushHist(league, snap);
+      pushPriceHist(league, snap);
       store.set('lastSync', snap.t);
       render();
       const m = +$('auto').value;
@@ -812,6 +919,11 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
   $('incReset').onclick = () => { saveExcluded($('league').value, new Set()); render(); };
   $('tabFilter').onchange = () => { state.tabSel = $('tabFilter').value; render(); };
   $('catFilter').onchange = () => { state.catSel = $('catFilter').value; render(); };
+  for (const th of document.querySelectorAll('th.sort')) th.onclick = () => {
+    if (state.sortKey === th.dataset.k) state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+    else { state.sortKey = th.dataset.k; state.sortDir = 'desc'; }
+    store.set('sortKey', state.sortKey); store.set('sortDir', state.sortDir); render();
+  };
   $('q').oninput = render;
   $('showUnpriced').onchange = render;
 
