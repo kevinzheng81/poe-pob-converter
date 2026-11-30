@@ -1,0 +1,83 @@
+/* POE 工具共用：外觀方案與側邊欄（index.html、stash/index.html 共用） */
+
+/* ===== 外觀方案（data-skin 寫在 <html>） ===== */
+/* 暗金遺物：深色、金框、襯線標題 */
+:root[data-skin="relic"][data-theme] {
+  --bg: #0e0c0a; --panel: #17130f; --ink: #ece1c8; --muted: #a4977c; --line: #3d3122; --grid: #2a2219;
+  --accent: #c9a45a; --accent-ink: #1a1207; --accent-soft: #3a2d17; --gold: #e8c46a; --up: #7fcf8f; --down: #e8826a;
+  --warn: #e8826a; --warn-bg: #3a1f16; --code-bg: #120f0c; --bar: #33291b; color-scheme: dark;
+  --rare: #e8c46a; --magic: #8fa8ee; --ok: #7fcf8f;
+}
+:root[data-skin="relic"] body { background: radial-gradient(ellipse 120% 60% at 50% -10%, #3a2612 0%, #0e0c0a 55%) fixed, #0e0c0a; }
+:root[data-skin="relic"] section, :root[data-skin="relic"] .pane, :root[data-skin="relic"] .history { background: linear-gradient(180deg, #1c1712, #15110d); border-color: #4a3a22; box-shadow: inset 0 1px 0 rgba(232,196,106,.08), 0 8px 24px rgba(0,0,0,.35); }
+:root[data-skin="relic"] h1, :root[data-skin="relic"] h2 { color: var(--gold); letter-spacing: .06em; }
+:root[data-skin="relic"] h1 { text-shadow: 0 0 18px rgba(232,196,106,.25); }
+:root[data-skin="relic"] .hero .big { text-shadow: 0 0 22px rgba(232,196,106,.35); }
+:root[data-skin="relic"] button.primary { background: linear-gradient(180deg, #e0bd6d, #a9853c); border-color: #e0bd6d; }
+:root[data-skin="relic"] .cat { background: #120f0c; }
+:root[data-skin="relic"] .cat[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent), 0 0 14px rgba(201,164,90,.25); }
+:root[data-skin="relic"] th { background: #17130f; }
+
+/* 石板儀表板：現代無襯線、圓角卡片、靛藍強調 */
+:root[data-skin="slate"] {
+  --bg: #f1f4f8; --panel: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --grid: #eef2f7;
+  --accent: #4f46e5; --accent-ink: #ffffff; --accent-soft: #eef2ff; --gold: #0f172a; --up: #059669; --down: #dc2626;
+  --warn: #dc2626; --warn-bg: #fef2f2; --code-bg: #f8fafc; --bar: #e0e7ff; color-scheme: light;
+  --rare: #8a6a00; --magic: #3f5fb0; --ok: #059669;
+  --f-display: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+/* 外觀一律用 data-theme 明確指定深淺，不跟系統深色模式走 */
+:root[data-skin="slate"][data-theme="dark"] {
+    --bg: #0b1120; --panel: #111827; --ink: #e5e7eb; --muted: #94a3b8; --line: #1f2937; --grid: #1a2333;
+    --accent: #818cf8; --accent-ink: #0b1120; --accent-soft: #1e1b4b; --gold: #f8fafc; --up: #34d399; --down: #f87171;
+    --warn: #f87171; --warn-bg: #3b1212; --code-bg: #0f172a; --bar: #312e81; color-scheme: dark;
+  --rare: #e2c84a; --magic: #a5b4fc; --ok: #34d399;
+}
+:root[data-skin="slate"] section, :root[data-skin="slate"] .pane, :root[data-skin="slate"] .history { border-radius: 14px; border-color: transparent; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.06); }
+:root[data-skin="slate"] h1, :root[data-skin="slate"] h2 { font-weight: 700; letter-spacing: -.01em; }
+:root[data-skin="slate"] .hero .big { font-size: 2.6rem; letter-spacing: -.02em; }
+:root[data-skin="slate"] .cat { border-radius: 12px; background: var(--code-bg); border-color: transparent; }
+:root[data-skin="slate"] button, :root[data-skin="slate"] input, :root[data-skin="slate"] select { border-radius: 8px; }
+:root[data-skin="slate"] .seg { border-radius: 9px; background: var(--code-bg); }
+
+/* ===== 側邊欄 ===== */
+.shell-side {
+  position: fixed; inset: 0 auto 0 0; width: 216px; z-index: 50;
+  display: flex; flex-direction: column; gap: 14px; padding: 22px 14px 16px;
+  background: var(--panel); border-right: 1px solid var(--line);
+  font-family: var(--f-body, system-ui, sans-serif); font-size: 14px; color: var(--ink);
+}
+.shell-brand { font-family: var(--f-display, serif); font-weight: 700; font-size: 1.05rem; padding: 0 8px; letter-spacing: .03em; }
+.shell-brand small { display: block; font-family: var(--f-body, sans-serif); font-weight: 400; font-size: .75rem; color: var(--muted); letter-spacing: 0; }
+.shell-nav { display: grid; gap: 2px; }
+.shell-sec { font-size: .72rem; color: var(--muted); padding: 6px 8px 2px; letter-spacing: .08em; }
+.shell-item { display: flex; align-items: center; border-radius: 8px; }
+.shell-item a.go { flex: 1; display: flex; align-items: center; gap: 10px; padding: 7px 8px; color: var(--ink); text-decoration: none; border-radius: 8px; min-width: 0; }
+.shell-item a.go svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.shell-item:hover { background: var(--code-bg); }
+.shell-item[aria-current="page"] { background: var(--accent-soft, var(--code-bg)); }
+.shell-item[aria-current="page"] a.go { font-weight: 600; }
+.shell-item[aria-current="page"] a.go svg { color: var(--accent); }
+.shell-item a.tab { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-right: 4px; border-radius: 6px; color: var(--muted); }
+.shell-item a.tab svg { width: 14px; height: 14px; }
+.shell-item a.tab:hover { color: var(--accent); background: var(--panel); }
+.shell-foot { margin-top: auto; display: grid; gap: 6px; padding: 0 8px; }
+.shell-foot label { font-size: .75rem; color: var(--muted); }
+.shell-foot select { font: inherit; width: 100%; background: var(--code-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.shell-toggle, .shell-close { display: none; }
+
+@media (min-width: 1100px) {
+  body.has-shell { padding-left: calc(216px + 24px) !important; }
+}
+@media (max-width: 1099px) {
+  body.has-shell { padding-top: 64px !important; }
+  .shell-side { transform: translateX(-100%); transition: transform .2s ease; box-shadow: 0 0 40px rgba(0,0,0,.25); }
+  body.shell-open .shell-side { transform: none; }
+  .shell-toggle { display: inline-flex; align-items: center; gap: 6px; position: fixed; top: 12px; left: 12px; z-index: 49;
+    font: 500 14px/1 var(--f-body, sans-serif); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .shell-toggle svg { width: 16px; height: 16px; }
+  .shell-close { display: block; position: absolute; top: 14px; right: 10px; background: none; border: 0; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; }
+  .shell-scrim { position: fixed; inset: 0; z-index: 48; background: rgba(0,0,0,.35); display: none; }
+  body.shell-open .shell-scrim { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { .shell-side { transition: none; } }

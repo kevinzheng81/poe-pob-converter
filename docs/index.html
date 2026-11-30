@@ -6,6 +6,8 @@
 <title>POE 裝備轉 POB</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="shared/shell.css">
+<script src="shared/shell.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* 版面：左右兩欄（中文貼上 → 英文輸出），下方是未翻譯行清單；手機寬度改為上下堆疊 */
@@ -130,7 +132,7 @@ button.danger.armed { background: var(--warn); color: var(--panel); border-color
 <div class="wrap">
   <header>
     <h1>POE 裝備轉 POB <small>台服中文 ⇄ Path of Building 英文</small></h1>
-    <div class="status"><a href="stash/" style="color:var(--accent);margin-right:1em">倉庫估價 →</a><span id="status">載入對照資料中…</span></div>
+    <div class="status" id="status">載入對照資料中…</div>
   </header>
 
   <ol class="steps" id="steps"></ol>
