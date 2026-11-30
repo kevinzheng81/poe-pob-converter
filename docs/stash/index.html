@@ -187,12 +187,11 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
   --warn: #dc2626; --warn-bg: #fef2f2; --code-bg: #f8fafc; --bar: #e0e7ff; color-scheme: light;
   --f-display: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-skin="slate"]:not([data-theme="light"]) {
+/* 外觀一律用 data-theme 明確指定深淺，不跟系統深色模式走 */
+:root[data-skin="slate"][data-theme="dark"] {
     --bg: #0b1120; --panel: #111827; --ink: #e5e7eb; --muted: #94a3b8; --line: #1f2937; --grid: #1a2333;
     --accent: #818cf8; --accent-ink: #0b1120; --accent-soft: #1e1b4b; --gold: #f8fafc; --up: #34d399; --down: #f87171;
     --warn: #f87171; --warn-bg: #3b1212; --code-bg: #0f172a; --bar: #312e81; color-scheme: dark;
-  }
 }
 :root[data-skin="slate"] section { border-radius: 14px; border-color: transparent; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.06); }
 :root[data-skin="slate"] h1, :root[data-skin="slate"] h2 { font-weight: 700; letter-spacing: -.01em; }
@@ -203,7 +202,16 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
 </style>
 <script>
   // 先套用外觀，避免載入時閃一下
-  try { const k = JSON.parse(localStorage.getItem('poeStash:skin') || '""'); if (k && k !== 'parchment') document.documentElement.dataset.skin = k; } catch {}
+  window.applySkin = k => {
+    const map = { parchment: 'parchment-light', slate: 'slate-light' };   // 舊設定
+    k = map[k] || k || 'parchment-light';
+    const [base, mode] = k.split('-');
+    const el = document.documentElement;
+    if (base === 'parchment') delete el.dataset.skin; else el.dataset.skin = base;
+    el.dataset.theme = base === 'relic' ? 'dark' : (mode || 'light');   // 不跟系統深色模式走
+    return k;
+  };
+  try { applySkin(JSON.parse(localStorage.getItem('poeStash:skin') || '""')); } catch { applySkin(''); }
 </script>
 </head>
 <body>
@@ -214,9 +222,11 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     <div class="row">
       <div class="status"><span class="dot" id="dot"></span><span id="status">檢查資料橋接腳本…</span></div>
       <label>外觀 <select id="skin">
-        <option value="parchment">羊皮紙（原本）</option>
+        <option value="parchment-light">羊皮紙・淺色</option>
+        <option value="parchment-dark">羊皮紙・深色</option>
         <option value="relic">暗金遺物</option>
-        <option value="slate">石板儀表板</option>
+        <option value="slate-light">石板儀表板・淺色</option>
+        <option value="slate-dark">石板儀表板・深色</option>
       </select></label>
     </div>
   </header>
@@ -1070,10 +1080,10 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     sync();
   }
 
-  $('skin').value = store.get('skin', 'parchment');
+  $('skin').value = applySkin(store.get('skin', ''));
   $('skin').onchange = () => {
     const k = $('skin').value; store.set('skin', k);
-    if (k === 'parchment') delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin = k;
+    applySkin(k);
     if (!$('top').hidden) renderChart($('league').value, divineRate($('league').value));
   };
   $('histBox').addEventListener('toggle', () => render());
