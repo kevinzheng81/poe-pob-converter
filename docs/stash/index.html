@@ -146,20 +146,79 @@ tr.detail .tip { transform: translate(-50%, -115%); }
 .tabpick { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
 .tabpick label { color: var(--ink); display: flex; gap: 4px; align-items: center; }
 
+.histbox { padding: 0; }
+.histbox summary { list-style: none; display: flex; align-items: baseline; gap: 12px; padding: 14px 18px; cursor: pointer; }
+.histbox summary::-webkit-details-marker { display: none; }
+.histbox summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
+.histbox details[open] summary::before { transform: rotate(90deg); }
+.histbox details > :not(summary) { margin-left: 18px; margin-right: 18px; }
+.histbox details[open] { padding-bottom: 14px; }
+.hist td, .hist th { font-size: .88rem; }
+.hist td.del button { font-size: .8rem; padding: 1px 8px; color: var(--down); }
+button.danger { color: var(--down); border-color: var(--down); }
 .setup ol { margin: 8px 0 0; padding-left: 1.4em; }
 .setup li + li { margin-top: 6px; }
 code, textarea { font-family: var(--f-mono); font-size: .82rem; font-variant-ligatures: none; }
 textarea { width: 100%; height: 70px; background: var(--code-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
 details summary { cursor: pointer; color: var(--muted); }
 ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(--muted); }
+
+/* ===== 外觀方案（data-skin 寫在 <html>） ===== */
+/* 暗金遺物：深色、金框、襯線標題 */
+:root[data-skin="relic"] {
+  --bg: #0e0c0a; --panel: #17130f; --ink: #ece1c8; --muted: #a4977c; --line: #3d3122; --grid: #2a2219;
+  --accent: #c9a45a; --accent-ink: #1a1207; --accent-soft: #3a2d17; --gold: #e8c46a; --up: #7fcf8f; --down: #e8826a;
+  --warn: #e8826a; --warn-bg: #3a1f16; --code-bg: #120f0c; --bar: #33291b; color-scheme: dark;
+}
+:root[data-skin="relic"] body { background: radial-gradient(ellipse 120% 60% at 50% -10%, #3a2612 0%, #0e0c0a 55%) fixed, #0e0c0a; }
+:root[data-skin="relic"] section { background: linear-gradient(180deg, #1c1712, #15110d); border-color: #4a3a22; box-shadow: inset 0 1px 0 rgba(232,196,106,.08), 0 8px 24px rgba(0,0,0,.35); }
+:root[data-skin="relic"] h1, :root[data-skin="relic"] h2 { color: var(--gold); letter-spacing: .06em; }
+:root[data-skin="relic"] h1 { text-shadow: 0 0 18px rgba(232,196,106,.25); }
+:root[data-skin="relic"] .hero .big { text-shadow: 0 0 22px rgba(232,196,106,.35); }
+:root[data-skin="relic"] button.primary { background: linear-gradient(180deg, #e0bd6d, #a9853c); border-color: #e0bd6d; }
+:root[data-skin="relic"] .cat { background: #120f0c; }
+:root[data-skin="relic"] .cat[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent), 0 0 14px rgba(201,164,90,.25); }
+:root[data-skin="relic"] th { background: #17130f; }
+
+/* 石板儀表板：現代無襯線、圓角卡片、靛藍強調 */
+:root[data-skin="slate"] {
+  --bg: #f1f4f8; --panel: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --grid: #eef2f7;
+  --accent: #4f46e5; --accent-ink: #ffffff; --accent-soft: #eef2ff; --gold: #0f172a; --up: #059669; --down: #dc2626;
+  --warn: #dc2626; --warn-bg: #fef2f2; --code-bg: #f8fafc; --bar: #e0e7ff; color-scheme: light;
+  --f-display: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="slate"]:not([data-theme="light"]) {
+    --bg: #0b1120; --panel: #111827; --ink: #e5e7eb; --muted: #94a3b8; --line: #1f2937; --grid: #1a2333;
+    --accent: #818cf8; --accent-ink: #0b1120; --accent-soft: #1e1b4b; --gold: #f8fafc; --up: #34d399; --down: #f87171;
+    --warn: #f87171; --warn-bg: #3b1212; --code-bg: #0f172a; --bar: #312e81; color-scheme: dark;
+  }
+}
+:root[data-skin="slate"] section { border-radius: 14px; border-color: transparent; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.06); }
+:root[data-skin="slate"] h1, :root[data-skin="slate"] h2 { font-weight: 700; letter-spacing: -.01em; }
+:root[data-skin="slate"] .hero .big { font-size: 2.6rem; letter-spacing: -.02em; }
+:root[data-skin="slate"] .cat { border-radius: 12px; background: var(--code-bg); border-color: transparent; }
+:root[data-skin="slate"] button, :root[data-skin="slate"] input, :root[data-skin="slate"] select { border-radius: 8px; }
+:root[data-skin="slate"] .seg { border-radius: 9px; background: var(--code-bg); }
 </style>
+<script>
+  // 先套用外觀，避免載入時閃一下
+  try { const k = JSON.parse(localStorage.getItem('poeStash:skin') || '""'); if (k && k !== 'parchment') document.documentElement.dataset.skin = k; } catch {}
+</script>
 </head>
 <body>
 <div class="wrap">
   <nav><a href="../">← POE 裝備轉 POB</a></nav>
   <header>
     <h1>倉庫估價 <small>POE1 台服</small></h1>
-    <div class="status"><span class="dot" id="dot"></span><span id="status">檢查資料橋接腳本…</span></div>
+    <div class="row">
+      <div class="status"><span class="dot" id="dot"></span><span id="status">檢查資料橋接腳本…</span></div>
+      <label>外觀 <select id="skin">
+        <option value="parchment">羊皮紙（原本）</option>
+        <option value="relic">暗金遺物</option>
+        <option value="slate">石板儀表板</option>
+      </select></label>
+    </div>
   </header>
 
   <section class="setup" id="setup" hidden>
@@ -217,6 +276,24 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       <div class="cats" id="cats"></div>
     </section>
   </div>
+
+  <section class="histbox" id="histSec" hidden>
+    <details id="histBox">
+      <summary><h2>總計紀錄</h2><span class="small muted" id="histCount"></span></summary>
+      <div class="row small" style="margin:10px 0 8px">
+        <span class="muted">神聖石換算用目前匯率。勾選後可一次刪除多筆；刪除後無法復原。</span>
+        <span style="flex:1"></span>
+        <button id="histDelSel" disabled>刪除勾選</button>
+        <button id="histDelAll">全部刪除</button>
+      </div>
+      <div class="tablewrap" style="max-height:360px">
+        <table class="hist">
+          <thead><tr><th class="c"><input type="checkbox" id="histAll" aria-label="全選紀錄"></th><th style="text-align:left">時間</th><th>總值(混)</th><th>總值(神)</th><th>與前一筆相比</th><th></th></tr></thead>
+          <tbody id="histRows"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
 
   <div class="main" id="main" hidden>
     <section>
@@ -523,6 +600,14 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     return h.rows.map(r => { let s = 0; for (const [i, val] of Object.entries(r.v)) if (!skip.has(i)) s += val; return { t: r.t, total: s }; });
   }
 
+  function deleteHist(league, times) {
+    const h = loadHist(league);
+    const kill = new Set(times);
+    h.rows = h.rows.filter(r => !kill.has(r.t));
+    store.set('hist2:' + league, h);
+    if (!h.rows.length) store.set('hist:' + league, []);   // 舊版紀錄也一起清掉，免得又被搬回來
+  }
+
   // ================= 狀態與格式 =================
   const state = { syncing: false, tabs: [], unit: store.get('unit', 'd'), range: store.get('range', 168), tabSel: '', catSel: '', sortKey: store.get('sortKey', 'sub'), sortDir: store.get('sortDir', 'desc'), open: null };
   function setStatus(text, kind) {
@@ -589,6 +674,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     $('hAlt').textContent = state.unit === 'd' ? fmt(c.total) + ' 混' : (c.div ? fmtD(c.total / c.div) + ' 神' : '');
     $('hSync').textContent = `上次同步 ${hhmm(snap.t)} · 價格表${t ? ago(t.t) + '更新' : '未載入'}${c.div ? ` · 1 神 = ${Math.round(c.div)} 混` : ''}`;
     renderChart(league, c.div);
+    renderHistList(league, c.div);
 
     // 分類
     const cb = $('cats'); cb.textContent = '';
@@ -740,6 +826,39 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     };
     hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
     hit.addEventListener('pointerleave', () => { tip.hidden = true; });
+  }
+
+  // ---------- 紀錄清單 ----------
+  const histSel = new Set();
+  function renderHistList(league, div) {
+    const all = histSeries(league);
+    $('histSec').hidden = false;
+    $('histCount').textContent = all.length ? `${all.length} 筆，最新 ${hhmm(all[all.length - 1].t)}` : '沒有紀錄';
+    for (const t of [...histSel]) if (!all.some(p => p.t === t)) histSel.delete(t);
+    $('histDelSel').disabled = !histSel.size;
+    $('histDelSel').textContent = histSel.size ? `刪除勾選（${histSel.size}）` : '刪除勾選';
+    $('histAll').checked = all.length > 0 && histSel.size === all.length;
+    $('histAll').indeterminate = histSel.size > 0 && histSel.size < all.length;
+    if (!$('histBox').open) return;   // 收起時不畫表格
+    const tb = $('histRows'); tb.textContent = '';
+    const frag = document.createDocumentFragment();
+    for (let i = all.length - 1; i >= 0; i--) {
+      const p = all[i], prev = all[i - 1];
+      const d = prev ? p.total - prev.total : null;
+      const tr = el('tr');
+      const tdC = el('td', 'c'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = histSel.has(p.t);
+      ck.setAttribute('aria-label', '選取 ' + hhmm(p.t));
+      ck.onchange = () => { if (ck.checked) histSel.add(p.t); else histSel.delete(p.t); renderHistList(league, div); };
+      tdC.appendChild(ck);
+      const tdD = el('td', 'del'); const b = el('button', '', '刪除');
+      b.onclick = () => { deleteHist(league, [p.t]); histSel.delete(p.t); render(); };
+      tdD.appendChild(b);
+      tr.append(tdC, el('td', '', hhmm(p.t)), el('td', '', fmt(p.total)), el('td', '', div ? fmtD(p.total / div) : '—'),
+        el('td', d == null ? 'muted' : d >= 0 ? 'up' : 'down', d == null ? '—' : (d >= 0 ? '+' : '−') + fmt(Math.abs(d)) + ' 混'), tdD);
+      tr.firstChild.style.textAlign = 'center'; tr.children[1].style.textAlign = 'left';
+      frag.appendChild(tr);
+    }
+    tb.appendChild(frag);
   }
 
   // ---------- 曲線 ----------
@@ -951,6 +1070,31 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     sync();
   }
 
+  $('skin').value = store.get('skin', 'parchment');
+  $('skin').onchange = () => {
+    const k = $('skin').value; store.set('skin', k);
+    if (k === 'parchment') delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin = k;
+    if (!$('top').hidden) renderChart($('league').value, divineRate($('league').value));
+  };
+  $('histBox').addEventListener('toggle', () => render());
+  $('histAll').onchange = () => {
+    const league = $('league').value;
+    if ($('histAll').checked) for (const p of histSeries(league)) histSel.add(p.t); else histSel.clear();
+    render();
+  };
+  $('histDelSel').onclick = () => { deleteHist($('league').value, [...histSel]); histSel.clear(); render(); };
+  let delAllArmed = null;
+  $('histDelAll').onclick = () => {
+    const b = $('histDelAll');
+    if (!delAllArmed) {   // 第一次按只是確認
+      b.textContent = '再按一次確定全部刪除'; b.classList.add('danger');
+      delAllArmed = setTimeout(() => { delAllArmed = null; b.textContent = '全部刪除'; b.classList.remove('danger'); }, 4000);
+      return;
+    }
+    clearTimeout(delAllArmed); delAllArmed = null; b.textContent = '全部刪除'; b.classList.remove('danger');
+    const league = $('league').value;
+    deleteHist(league, histSeries(league).map(p => p.t)); histSel.clear(); render();
+  };
   $('syncBtn').onclick = () => sync();
   $('tabsBtn').onclick = () => { $('tabpickBox').hidden = !$('tabpickBox').hidden; };
   $('allBtn').onclick = () => { $('tabpick').querySelectorAll('input').forEach(c => { c.checked = true; }); store.set('tabs:' + $('league').value, state.tabs.map(x => x.i)); };
