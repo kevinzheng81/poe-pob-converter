@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>POE 倉庫分類規則</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="../shared/shell.css">
+<script src="../shared/shell.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* 版面：上方「口語輸入」與「表單」兩種新增方式，左下規則清單，右下產生的文字 */
+:root {
+  --bg: #f5f4f1; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b665d; --line: #dedad2;
+  --accent: #a55a1f; --accent-ink: #ffffff; --accent-soft: #f6e9dd; --ok: #2f7d4f; --warn: #b0452c; --warn-bg: #fbeee9; --code-bg: #faf9f6;
+  --f-display: "Noto Serif TC", "Songti TC", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", "Noto Sans TC", ui-monospace, Menlo, Consolas, monospace;
+}
+:root[data-theme="dark"] {
+  --bg: #15140f; --panel: #1e1c17; --ink: #ece7dc; --muted: #a29b8c; --line: #36322a;
+  --accent: #d9843f; --accent-ink: #1a1209; --accent-soft: #3a2a1a; --ok: #6fc68f; --warn: #ef8a6f; --warn-bg: #3a2119; --code-bg: #191712;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+h1 { font-family: var(--f-display); font-size: 1.75rem; margin: 0; letter-spacing: .02em; }
+h1 small { font-family: var(--f-body); font-weight: 400; font-size: .9rem; color: var(--muted); margin-left: .5em; letter-spacing: 0; }
+h2 { font-size: .8rem; letter-spacing: .08em; margin: 0; color: var(--muted); font-weight: 500; }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pane-body { padding: 14px; display: grid; gap: 12px; }
+.add { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .add, .cols { grid-template-columns: 1fr; } }
+textarea, input, select { font: inherit; color: var(--ink); background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; }
+input, select { padding: 4px 8px; }
+textarea { font-family: var(--f-mono); font-size: 13px; line-height: 1.55; padding: 10px; width: 100%; resize: vertical; }
+textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button { font: inherit; font-size: .85rem; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+button.danger { color: var(--warn); }
+button.danger.armed { background: var(--warn); color: var(--panel); border-color: var(--warn); }
+button.mini { padding: 1px 8px; font-size: .8rem; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hint { font-size: .82rem; color: var(--muted); margin: 0; }
+.toast { font-size: .82rem; color: var(--ok); }
+.form { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; font-size: .9rem; }
+.form > label { color: var(--muted); white-space: nowrap; }
+.form .row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.form .row label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+.form input[type="checkbox"] { accent-color: var(--accent); }
+.form input.num { width: 5em; }
+.form input.wide { flex: 1; min-width: 10em; }
+.preview { font-family: var(--f-mono); font-size: 12.5px; background: var(--code-bg); border: 1px dashed var(--line); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; margin: 0; min-height: 2.6em; }
+.parsed { font-size: .85rem; }
+.parsed b { font-weight: 500; }
+.parsed .unk { color: var(--warn); }
+.group { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; background: var(--panel); }
+.group + .group { margin-top: 10px; }
+.group .top { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.group .top .no { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .8rem; min-width: 1.6em; }
+.group .top input.note { flex: 1; min-width: 10em; }
+.group .tgt { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: .88rem; }
+.group .tgt input.val { width: 9em; }
+.group textarea { min-height: 3.2em; }
+.group .acts { margin-left: auto; display: flex; gap: 4px; }
+.lint { background: var(--warn-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: .85rem; color: var(--warn); }
+.lint ul { margin: 0; padding-left: 1.2em; }
+#out { min-height: 520px; }
+.empty { color: var(--muted); font-size: .9rem; margin: 0; }
+details.syntax { font-size: .85rem; color: var(--muted); }
+details.syntax summary { cursor: pointer; }
+details.syntax ul { margin: 6px 0 0; padding-left: 1.2em; }
+code { font-family: var(--f-mono); font-size: .9em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>倉庫分類規則 <small>描述「什麼東西放哪一頁」，產生規則文字</small></h1>
+  </header>
+
+  <div class="add">
+    <section class="pane" aria-labelledby="nlTitle">
+      <div class="pane-head"><h2 id="nlTitle">用說的</h2></div>
+      <div class="pane-body">
+        <textarea id="nlIn" rows="4" spellcheck="false" placeholder="一行一條，例如：&#10;未鑑定的稀有武器放第5頁&#10;已鑑定稀有裝備不含珠寶先放9頁滿了放10頁&#10;物品等級74以上的稀有戒指放到「雜物」頁"></textarea>
+        <div class="btns">
+          <button type="button" id="nlFill">解析到表單</button>
+          <button type="button" id="nlAdd" class="primary">直接加入規則</button>
+        </div>
+        <div class="parsed" id="nlOut" aria-live="polite"><p class="hint">看得懂：稀有度（稀有／傳奇／魔法／普通／寶石／通貨／命運卡）、未鑑定／已鑑定、武器／防具／飾品／戒指／護身符／腰帶／珠寶／藥劑／地圖／換界石／碑牌／裝備、物品等級 74 以上、16 階、八詞、3 前綴、有品質、已汙染、不含珠寶、含「文字」；目標寫「放第 5 頁」「先放 9 頁滿了放 10 頁」「放到「雜物」頁」，加「完全比對」會在頁名後加 $。</p></div>
+      </div>
+    </section>
+
+    <section class="pane" aria-labelledby="formTitle">
+      <div class="pane-head"><h2 id="formTitle">用選的</h2><button type="button" id="fReset" class="mini">重設</button></div>
+      <div class="pane-body">
+        <div class="form" id="form">
+          <label for="fRarity">稀有度</label>
+          <div class="row"><select id="fRarity"><option value="">不限</option></select>
+            <select id="fIdent" aria-label="鑑定"><option value="">鑑定不限</option><option value="unid">未鑑定</option><option value="id">已鑑定</option></select>
+            <select id="fCorrupt" aria-label="汙染"><option value="">汙染不限</option><option value="yes">已汙染</option><option value="no">未汙染</option></select>
+          </div>
+          <label>類別</label>
+          <div class="row" id="fCats"></div>
+          <label for="fIlvl">物品等級</label>
+          <div class="row"><select id="fIlvlOp" aria-label="比較"><option>&gt;=</option><option>&gt;</option><option>&lt;=</option><option>&lt;</option><option>=</option></select>
+            <input id="fIlvl" class="num" inputmode="numeric" placeholder="不限">
+            <label><input type="checkbox" id="fQuality"> 有品質</label></div>
+          <label for="fTiers">地圖</label>
+          <div class="row"><input id="fTiers" class="num" placeholder="階級" title="例如 16、14,15、11-16">
+            <label><input type="checkbox" id="fEight"> 八方圖</label>
+            <select id="fPrefix" aria-label="前綴數"><option value="">前綴不限</option><option>1</option><option>2</option><option>3</option></select>
+            <select id="fSuffix" aria-label="後綴數"><option value="">後綴不限</option><option>1</option><option>2</option><option>3</option></select></div>
+          <label for="fInc">含文字</label>
+          <div class="row"><input id="fInc" class="wide" placeholder="Regex，多個用逗號分隔，例如 ^插槽: .-.-.-.-.-."></div>
+          <label for="fExc">不含文字</label>
+          <div class="row"><input id="fExc" class="wide" placeholder="例如 珠寶$"></div>
+          <label for="fTgtVal">放到</label>
+          <div class="row"><select id="fTgtKind" aria-label="目標"><option value="num">頁數</option><option value="name">頁名</option></select>
+            <input id="fTgtVal" class="num" style="width:9em" placeholder="例如 9,10">
+            <label id="fExactWrap" hidden><input type="checkbox" id="fExact"> 完全比對</label></div>
+          <label for="fNote">說明</label>
+          <div class="row"><input id="fNote" class="wide" placeholder="會變成 // 註解，可留空"></div>
+        </div>
+        <pre class="preview" id="fPreview" aria-live="polite"></pre>
+        <div class="btns"><button type="button" id="fAdd" class="primary">加入規則</button><span class="hint" id="fMsg"></span></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="lint" id="lint" hidden><ul id="lintList"></ul></div>
+
+  <div class="cols">
+    <section class="pane" aria-labelledby="listTitle">
+      <div class="pane-head"><h2 id="listTitle">規則清單</h2>
+        <div class="btns"><button type="button" id="btnSample">載入範例</button><button type="button" id="btnClear" class="danger">全部清空</button></div>
+      </div>
+      <div class="pane-body"><div id="groups"></div><p class="empty" id="groupsEmpty">還沒有規則。清空所有內容時，遊戲端會恢復成預設邏輯。</p></div>
+    </section>
+
+    <section class="pane" aria-labelledby="outTitle">
+      <div class="pane-head"><h2 id="outTitle">規則文字</h2>
+        <div class="btns"><span class="toast" id="toast" aria-live="polite"></span>
+          <button type="button" id="btnApply" hidden>套用文字修改</button>
+          <button type="button" id="btnCopy" class="primary">複製</button></div>
+      </div>
+      <div class="pane-body">
+        <textarea id="out" spellcheck="false" aria-label="規則文字"></textarea>
+        <p class="hint">可以直接在這裡改，或貼上你現有的規則，按「套用文字修改」就會同步到左邊清單。</p>
+        <details class="syntax"><summary>規則語法速查</summary>
+          <ul>
+            <li><code>=5</code> 放第 5 頁；<code>=3,4,6-9</code> 先放 3，滿了依序放 4、6、7、8、9</li>
+            <li><code>==雜物</code> 放到名稱含「雜物」的頁（多頁符合取最前面）；<code>==雜物$</code> 名稱要完全相同</li>
+            <li><code>@條件</code> 用 Regex 比對物品 Ctrl+C 文字的每一行；<code>!</code> 表示不符合，<code>^</code> 開頭，<code>$</code> 結尾</li>
+            <li><code>&amp;</code> 連接多個條件必須都符合，一行最多 8 個；多行 <code>@</code> 是「任一行符合」</li>
+            <li><code>@物品等級&gt;=74</code>、<code>@八方圖</code>、<code>@3前綴</code>、<code>@2前綴&amp;3後綴</code></li>
+            <li><code>//</code> 開頭是註解；其他不是 = 或 @ 開頭的行也只當說明</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="rules.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

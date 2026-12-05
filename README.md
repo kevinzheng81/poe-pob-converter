@@ -23,6 +23,14 @@
 - `docs/stash/poe-stash-bridge.user.js`：Tampermonkey 腳本，只允許對固定幾個唯讀網址發出 GET
 - `docs/stash/stash.js`：不裝擴充時的書籤備用方案（面板疊在官網上）
 
+## 倉庫分類規則
+
+`docs/rules/`：<https://kevinzheng81.github.io/poe-pob-converter/rules/>。用口語（例如「未鑑定的稀有武器放第5頁」）或表單選擇，產生自動存倉用的規則文字（`=頁數`、`==頁名`、`@條件`、`!`、`&`、`//` 註解），可一鍵複製；也能貼上現有規則再編輯。規則存在自己瀏覽器的 localStorage。
+
+- `docs/rules/rules.js`：規則文字解析／產生、口語解析（純邏輯）
+- `docs/rules/app.js`：頁面互動
+- `tools/test_rules.js`：`node tools/test_rules.js` 跑範例規則與口語解析測試
+
 ## 檔案
 
 - `docs/index.html`：網頁（GitHub Pages 從 `docs/` 發佈）
