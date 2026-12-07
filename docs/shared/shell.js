@@ -18,7 +18,6 @@
   const TOOLS = [
     { href: '', name: '裝備轉 POB', icon: '<path d="M4 7h10M4 12h7M4 17h10M15 9l5 3-5 3"/>' },
     { href: 'stash/', name: '倉庫估價', icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 14h3"/>' },
-    { href: 'rules/', name: '倉庫分類規則', icon: '<path d="M4 5h16M4 10h10M4 15h7M4 20h7M15 15l2 2 4-4"/>' },
   ];
 
   function read() {

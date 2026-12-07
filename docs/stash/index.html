@@ -193,7 +193,12 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
         <option value="0">關閉</option><option value="15">每 15 分鐘</option>
         <option value="30">每 30 分鐘</option><option value="60">每 60 分鐘</option>
       </select></label>
+      <label title="只用上次同步存下的物品清單重抓價格、重算總值，不讀官網倉庫">自動更新價格 <select id="priceAuto">
+        <option value="0">關閉</option><option value="30">每 30 分鐘</option>
+        <option value="60">每 1 小時</option><option value="120">每 2 小時</option><option value="360">每 6 小時</option>
+      </select></label>
       <button class="primary" id="syncBtn">立即同步</button>
+      <button id="priceBtn" title="不讀倉庫，只重抓價格並重算">只更新價格</button>
       <button id="tabsBtn">選擇要讀的分頁</button>
     </div>
     <div id="tabpickBox" hidden>
@@ -294,8 +299,8 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       <li>倉庫用你在 pathofexile.tw 的登入狀態讀取，<b>不會讀取或傳送 POESESSID</b>，也沒有後端伺服器；倉庫內容、價格與紀錄只存在你自己的瀏覽器。任何人要你提供 POESESSID 都不要給。</li>
       <li>橋接腳本只允許對固定幾個唯讀網址發出 GET（倉庫、聯盟清單、帳號頁、poepricer 價格），無法對帳號做任何修改。</li>
       <li>讀倉庫用的是官網倉庫頁本身使用的舊式介面，不是正式公開的 API，GGG 隨時可能更改。請求會依官方回傳的限速自動放慢。</li>
-      <li>價格與分類來自 <a href="https://www.poepricer.com/" target="_blank" rel="noopener">poepricer</a> 公開顯示的台服參考價，超過 1 小時才重抓：通貨取自官方通貨交易所，傳奇取自公開交易倉庫（不分連線、腐化等版本）。寶石、稀有裝備、地圖目前沒有價格。</li>
-      <li>每小時變化是用所選時間範圍內的紀錄算出的趨勢斜率（最小平方法），至少要兩筆紀錄。自動同步只在這個分頁開著時進行。本工具與 Grinding Gear Games、poepricer 無關。</li>
+      <li>價格與分類來自 <a href="https://www.poepricer.com/" target="_blank" rel="noopener">poepricer</a> 公開顯示的台服參考價，同步時超過 1 小時才重抓；「自動更新價格」會依設定的間隔，用上次同步存下的物品清單重抓價格並重算總值（不讀官網倉庫、不需登入官網），也會記入總計紀錄。通貨取自官方通貨交易所，傳奇取自公開交易倉庫（不分連線、腐化等版本）。寶石、稀有裝備、地圖目前沒有價格。</li>
+      <li>每小時變化是用所選時間範圍內的紀錄算出的趨勢斜率（最小平方法），至少要兩筆紀錄。自動同步與自動更新價格都只在這個分頁開著時進行。本工具與 Grinding Gear Games、poepricer 無關。</li>
     </ul>
     <details style="margin-top:10px">
       <summary>不想裝擴充？改用書籤（每次手動點）</summary>
@@ -976,7 +981,37 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     }
   }
 
+  // ================= 只更新價格 =================
+  // 不讀倉庫：用上次同步存下的物品清單，重抓 poepricer 價格後重算並記一筆總計紀錄
+  async function repriceOnly(manual) {
+    if (state.syncing || !bridge.ok) return;
+    const league = $('league').value;
+    const snap = store.get('snap:' + league, null);
+    if (!snap) { if (manual) setStatus('還沒有同步過這個聯盟的倉庫，沒有物品清單可估價', 'err'); return; }
+    state.syncing = true; $('syncBtn').disabled = true; $('priceBtn').disabled = true;
+    try {
+      const pl = await refreshPrices();
+      if (pl !== league) throw new Error(`poepricer 目前的聯盟是「${pl}」，與所選聯盟不同`);
+      const now = Date.now();
+      pushHist(league, Object.assign({}, snap, { t: now }));
+      pushPriceHist(league, snap);
+      render();
+      const m = +$('priceAuto').value;
+      setStatus(`價格已更新 ${hhmm(now)}（物品清單是 ${hhmm(snap.t)} 同步的）` + (m ? `，${m >= 60 ? m / 60 + ' 小時' : m + ' 分鐘'}後再更新` : ''));
+    } catch (e) {
+      setStatus('更新價格失敗：' + e.message, 'err');
+    } finally {
+      store.set('lastReprice', Date.now());   // 失敗也算一次，避免一直重試
+      state.syncing = false; $('syncBtn').disabled = false; $('priceBtn').disabled = false;
+    }
+  }
+
   setInterval(() => {
+    const pm = +$('priceAuto').value;
+    if (pm && !state.syncing && bridge.ok) {
+      const last = Math.max(store.get('lastReprice', 0), store.get('lastSync', 0));
+      if (Date.now() - last >= pm * 60e3) { repriceOnly(false); return; }
+    }
     const m = +$('auto').value;
     if (!m || state.syncing || !bridge.ok) return;
     if (Date.now() - store.get('lastSync', 0) >= m * 60e3) sync();
@@ -1012,6 +1047,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     setStatus(`資料橋接腳本 v${bridge.version} 已連線`);
     $('account').value = store.get('account', '');
     $('auto').value = String(store.get('auto', 30));
+    $('priceAuto').value = String(store.get('priceAuto', 60));
     let leagues = [];
     try { leagues = (await getJSON('misc', TW + '/api/trade/data/leagues')).result.map(l => l.id); }
     catch (e) { setStatus('讀不到聯盟清單：' + e.message, 'err'); }
@@ -1043,6 +1079,8 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     deleteHist(league, histSeries(league).map(p => p.t)); histSel.clear(); render();
   };
   $('syncBtn').onclick = () => sync();
+  $('priceBtn').onclick = () => repriceOnly(true);
+  $('priceAuto').onchange = () => { store.set('priceAuto', +$('priceAuto').value); setStatus('自動更新價格：' + $('priceAuto').selectedOptions[0].textContent); };
   $('tabsBtn').onclick = () => { $('tabpickBox').hidden = !$('tabpickBox').hidden; };
   $('allBtn').onclick = () => { $('tabpick').querySelectorAll('input').forEach(c => { c.checked = true; }); store.set('tabs:' + $('league').value, state.tabs.map(x => x.i)); };
   $('noneBtn').onclick = () => { $('tabpick').querySelectorAll('input').forEach(c => { c.checked = false; }); store.set('tabs:' + $('league').value, []); };

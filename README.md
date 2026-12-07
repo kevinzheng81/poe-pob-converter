@@ -17,19 +17,11 @@
 
 `docs/stash/` 是獨立的倉庫估價頁：<https://kevinzheng81.github.io/poe-pob-converter/stash/>。
 
-裝一次 Tampermonkey 和資料橋接腳本（`docs/stash/poe-stash-bridge.user.js`）後，打開估價頁就會用你在 pathofexile.tw 的登入狀態讀倉庫、從 poepricer 更新台服參考價，分頁開著時依設定每 15/30/60 分鐘自動重新同步，並記錄每次的總值。不需要 POESESSID、沒有後端，資料只存在自己的瀏覽器。
+裝一次 Tampermonkey 和資料橋接腳本（`docs/stash/poe-stash-bridge.user.js`）後，打開估價頁就會用你在 pathofexile.tw 的登入狀態讀倉庫、從 poepricer 更新台服參考價，分頁開著時依設定每 15/30/60 分鐘自動重新同步，並記錄每次的總值；另可設定「自動更新價格」，不讀倉庫、只用上次同步的物品清單定時重抓價格並重算總值。不需要 POESESSID、沒有後端，資料只存在自己的瀏覽器。
 
 - `docs/stash/index.html`：估價頁（含安裝說明）
 - `docs/stash/poe-stash-bridge.user.js`：Tampermonkey 腳本，只允許對固定幾個唯讀網址發出 GET
 - `docs/stash/stash.js`：不裝擴充時的書籤備用方案（面板疊在官網上）
-
-## 倉庫分類規則
-
-`docs/rules/`：<https://kevinzheng81.github.io/poe-pob-converter/rules/>。用口語（例如「未鑑定的稀有武器放第5頁」）或表單選擇，產生自動存倉用的規則文字（`=頁數`、`==頁名`、`@條件`、`!`、`&`、`//` 註解），可一鍵複製；也能貼上現有規則再編輯。規則存在自己瀏覽器的 localStorage。
-
-- `docs/rules/rules.js`：規則文字解析／產生、口語解析（純邏輯）
-- `docs/rules/app.js`：頁面互動
-- `tools/test_rules.js`：`node tools/test_rules.js` 跑範例規則與口語解析測試
 
 ## 檔案
 
