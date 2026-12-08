@@ -2,11 +2,31 @@
  * POE 工具共用外殼：外觀方案 + 側邊欄。
  * 在 <head> 同步載入，先套用外觀避免閃爍；DOM 準備好後再插入側邊欄。
  * 外觀存在 localStorage 的 poeTools:skin，兩個頁面共用。
+ * 遊戲版本（POE1／POE2）存在 poeTools:game，各頁用 window.PoeGame.get() 讀取；切換後重新載入頁面。
  */
 (function () {
   'use strict';
   const KEY = 'poeTools:skin';
   const ROOT = new URL('..', document.currentScript.src).href;   // docs/ 根目錄
+  const GAME_KEY = 'poeTools:game';
+  const GAMES = [['poe1', 'POE1'], ['poe2', 'POE2']];
+  function readGame() {
+    const q = new URLSearchParams(location.search).get('game');   // ?game=poe2 可直接指定
+    if (q === 'poe1' || q === 'poe2') { try { localStorage.setItem(GAME_KEY, q); } catch { /* 無痕模式 */ } return q; }
+    try { return localStorage.getItem(GAME_KEY) === 'poe2' ? 'poe2' : 'poe1'; } catch { return 'poe1'; }
+  }
+  const game = readGame();
+  document.documentElement.dataset.game = game;
+  window.PoeGame = {
+    get: () => game,
+    label: () => game === 'poe2' ? 'POE2' : 'POE1',
+    set(g) {
+      if (g === game) return;
+      try { localStorage.setItem(GAME_KEY, g); } catch { /* 無痕模式 */ }
+      const u = new URL(location.href); u.searchParams.delete('game');
+      location.href = u.href;
+    },
+  };
 
   const SKINS = [
     ['parchment-light', '羊皮紙・淺色'],
@@ -58,7 +78,8 @@
     }).join('');
     side.innerHTML = `
       <button class="shell-close" type="button" aria-label="關閉選單">×</button>
-      <div class="shell-brand">POE 工具箱<small>台服 POE1</small></div>
+      <div class="shell-brand">POE 工具箱<small>台服 ${window.PoeGame.label()}</small></div>
+      <div class="shell-game" role="group" aria-label="遊戲版本">${GAMES.map(g => `<button type="button" data-game="${g[0]}" aria-pressed="${g[0] === game}">${g[1]}</button>`).join('')}</div>
       <nav class="shell-nav"><div class="shell-sec">工具</div>${items}</nav>
       <div class="shell-foot">
         <label for="shellSkin">外觀</label>
@@ -71,6 +92,7 @@
     document.body.prepend(side, toggle, scrim);
     document.body.classList.add('has-shell');
 
+    side.querySelectorAll('.shell-game button').forEach(b => b.addEventListener('click', () => window.PoeGame.set(b.dataset.game)));
     const sel = side.querySelector('#shellSkin');
     sel.value = current;
     sel.addEventListener('change', () => {

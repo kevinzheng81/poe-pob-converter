@@ -1,6 +1,13 @@
 # POE 裝備轉 POB
 
-把 Path of Exile 1（台服繁中）遊戲內複製的裝備文字，轉成 Path of Building 可匯入的英文；也能把英文裝備文字翻回中文。
+把 Path of Exile 1／2（台服繁中）遊戲內複製的裝備文字，轉成 Path of Building 可匯入的英文；也能把英文裝備文字翻回中文。
+
+## POE1／POE2 切換
+
+左側選單上方可以切換 **POE1／POE2**（也可以在網址加 `?game=poe2`），設定存在瀏覽器裡，兩個工具共用：
+
+- **裝備轉 POB**：POE2 改用 `docs/data-poe2.json`，輸出給 [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)。POE2 沒有臟器。
+- **倉庫估價**：POE2 讀 pathofexile.tw 的 POE2 倉庫（`realm=poe2`）與 `/api/trade2/data/leagues`，價格取自 poepricer 的 POE2 台服價，以**崇高石**計價。POE1／POE2 的設定、價格與紀錄分開存。需要資料橋接腳本 v1.1.0 以上；書籤備用方案只支援 POE1。
 
 ## 使用方式
 
@@ -28,7 +35,8 @@
 - `docs/index.html`：網頁（GitHub Pages 從 `docs/` 發佈）
 - `docs/convert.js`：轉換邏輯（中→英、英→中）
 - `docs/app.js`：網頁互動與紀錄功能
-- `docs/data.json`：中英對照資料（由 `tools/build.py` 產生）
+- `docs/data.json`：POE1 中英對照資料（由 `tools/build.py` 產生）
+- `docs/data-poe2.json`：POE2 中英對照資料（同上，來源是 Exiled Exchange 2）
 - `tools/fetch_data.sh`：重新下載資料並產生 `data.json`
 - `tools/update_viscera.py`：更新臟器中英名稱
 - `tools/data/viscera.json`：臟器中英名稱，取自官方交易網站台服與國際服的物品清單
@@ -37,12 +45,12 @@
 
 `.github/workflows/update-data.yml` 每週一 04:00（台灣時間）會自動執行 `tools/fetch_data.sh`：
 
-1. 下載 Awakened PoE Trade 最新的中英詞綴、物品資料。
+1. 下載 Awakened PoE Trade（POE1）與 Exiled Exchange 2（POE2）最新的中英詞綴、物品資料。
 2. 從官方交易網站台服與國際服抓臟器清單（`tools/update_viscera.py`），抓不到就沿用舊的。
-3. 重建 `docs/data.json`，有變動才提交，GitHub Pages 會跟著更新。
+3. 重建 `docs/data.json` 與 `docs/data-poe2.json`，有變動才提交，GitHub Pages 會跟著更新。
 
 想立刻更新，可以到 repo 的 Actions →「更新對照資料」→ Run workflow 手動執行。在自己電腦上也可以直接跑 `./tools/fetch_data.sh`。
 
 ## 資料來源
 
-詞綴、基底、傳奇對照：[Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) 收錄的官方交易網站資料。
+詞綴、基底、傳奇對照：[Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade)（POE1）與 [Exiled Exchange 2](https://github.com/Kvan7/exiled-exchange-2)（POE2）收錄的官方交易網站資料。
