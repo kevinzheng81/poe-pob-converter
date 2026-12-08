@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         POE 台服倉庫估價：資料橋接
 // @namespace    https://kevinzheng81.github.io/poe-pob-converter/
-// @version      1.0.0
-// @description  讓 GitHub Pages 上的倉庫估價頁用你的登入狀態讀 pathofexile.tw 倉庫，並讀 poepricer 公開價格。只允許固定的唯讀網址。
+// @version      1.1.0
+// @description  讓 GitHub Pages 上的倉庫估價頁用你的登入狀態讀 pathofexile.tw 倉庫（POE1／POE2），並讀 poepricer 公開價格。只允許固定的唯讀網址。
 // @match        https://kevinzheng81.github.io/poe-pob-converter/stash/*
 // @grant        GM_xmlhttpRequest
 // @connect      pathofexile.tw
@@ -22,12 +22,12 @@
  */
 (function () {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const ALLOW = [
     /^https:\/\/pathofexile\.tw\/character-window\/get-stash-items\?[^#]*$/,
-    /^https:\/\/pathofexile\.tw\/api\/trade\/data\/leagues$/,
+    /^https:\/\/pathofexile\.tw\/api\/trade2?\/data\/leagues$/,
     /^https:\/\/pathofexile\.tw\/my-account$/,
-    /^https:\/\/www\.poepricer\.com\/api\/v1\/poe1\/(league\/latest|currency\/latest\?league=[^#&]*|unique\/latest\?league=[^#&]*)$/,
+    /^https:\/\/www\.poepricer\.com\/api\/v1\/poe[12]\/(league\/latest|currency\/latest\?league=[^#&]*|unique\/latest\?league=[^#&]*)$/,
   ];
 
   const reply = msg => window.postMessage(Object.assign({ source: 'poeStashBridge', version: VERSION }, msg), location.origin);

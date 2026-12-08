@@ -49,6 +49,9 @@
 }
 .shell-brand { font-family: var(--f-display, serif); font-weight: 700; font-size: 1.05rem; padding: 0 8px; letter-spacing: .03em; }
 .shell-brand small { display: block; font-family: var(--f-body, sans-serif); font-weight: 400; font-size: .75rem; color: var(--muted); letter-spacing: 0; }
+.shell-game { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 8px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--code-bg); }
+.shell-game button { font: inherit; font-size: .82rem; font-weight: 600; padding: 4px 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.shell-game button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink, #fff); }
 .shell-nav { display: grid; gap: 2px; }
 .shell-sec { font-size: .72rem; color: var(--muted); padding: 6px 8px 2px; letter-spacing: .08em; }
 .shell-item { display: flex; align-items: center; border-radius: 8px; }

@@ -1,6 +1,17 @@
 // 網頁互動：翻譯方向、範例、複製、最近 10 筆紀錄
 (function () {
-  var SAMPLES = {
+  var GAME = window.PoeGame ? window.PoeGame.get() : 'poe1';
+  var POE2 = GAME === 'poe2';
+  var SAMPLES_POE2 = {
+    zh: [
+      "物品種類: 項鍊\n稀有度: 稀有\n災厄 護符\n恆星項鍊\n--------\n需求: 等級 60\n--------\n物品等級: 82\n--------\n+12 點全部能力值 (implicit)\n--------\n+80 最大生命\n+30 精魂\n+35% 火焰抗性\n全部召喚物技能等級 +2\n+20% 冰冷抗性 (desecrated)",
+      "物品種類: 戒指\n稀有度: 魔法\n藍玉戒指\n--------\n物品等級: 75\n--------\n+25% 冰冷抗性 (implicit)\n--------\n+70 最大生命\n增加 20% 找到的物品稀有度"
+    ],
+    en: [
+      "Item Class: Amulets\nRarity: Rare\nDoom Charm\nStellar Amulet\n--------\nRequires: Level 60\n--------\nItem Level: 82\n--------\n+12 to all Attributes (implicit)\n--------\n+80 to maximum Life\n+30 to Spirit\n+35% to Fire Resistance\n+2 to Level of all Minion Skills"
+    ]
+  };
+  var SAMPLES = POE2 ? SAMPLES_POE2 : {
     zh: [
       "物品種類: 頭部\n稀有度: 稀有\n災難 王冠\n靈主之環\n--------\n品質: +20% (augmented)\n能量護盾: 250 (augmented)\n--------\n需求:\n等級: 69\n智慧: 154\n--------\n插槽: B-B-B-G\n--------\n物品等級: 86\n--------\n+55 最大能量護盾\n增加 80% 最大能量護盾\n+45 智慧\n+40% 冰冷與閃電抗性\n-10% 混沌抗性\n+12% 混沌抗性 (crafted)\n--------\n塑者之物",
       "物品種類: 腰帶\n稀有度: 傳奇\n獵首\n皮革腰帶\n--------\n需求:\n等級: 40\n--------\n物品等級: 85\n--------\n+32 最大生命 (implicit)\n--------\n+45 力量\n+40 敏捷\n+60 最大生命\n當你擊殺稀有怪物時，獲得它的詞綴 60 秒\n--------\n「一個人的榮耀之路，是用他人的屍體鋪成的」",
@@ -13,18 +24,19 @@
       "Item Class: Viscera\nGreater Severed Rhoa Head\n--------\nHead\n--------\nItem Level: 1\n--------\nEvery second, inflict Withered on Enemies within 6 metres for 5 seconds (implicit)\n--------\nTake this to the Wickerman in a town or hideout to attach it."
     ]
   };
+  var POB = POE2 ? 'POB（PoE2 版）' : 'POB';
   var TEXT = {
     zh: {
-      inLabel: '遊戲複製的中文', outLabel: 'POB 用的英文', copy: '複製英文', dir: '中→英',
-      steps: ['遊戲內滑鼠指著裝備按 <kbd>Ctrl</kbd>+<kbd>C</kbd>（或 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>）', '貼到左邊，右邊自動翻成英文', '按「複製英文」，到 POB 的 Items → Create custom → 貼上']
+      inLabel: '遊戲複製的中文', outLabel: POB + ' 用的英文', copy: '複製英文', dir: '中→英',
+      steps: ['遊戲內滑鼠指著裝備按 <kbd>Ctrl</kbd>+<kbd>C</kbd>（或 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>）', '貼到左邊，右邊自動翻成英文', '按「複製英文」，到 ' + POB + ' 的 Items → Create custom → 貼上']
     },
     en: {
       inLabel: '英文裝備文字', outLabel: '中文', copy: '複製中文', dir: '英→中',
-      steps: ['從 POB、國際服或交易網站複製英文裝備文字', '貼到左邊，右邊自動翻成中文', '按「複製中文」拿去用']
+      steps: ['從 ' + POB + '、國際服或交易網站複製英文裝備文字', '貼到左邊，右邊自動翻成中文', '按「複製中文」拿去用']
     }
   };
   var RLABEL = { Unique: '傳奇', Rare: '稀有', Magic: '魔法', Normal: '普通', Gem: '寶石', Currency: '通貨', Viscera: '臟器' };
-  var HIST_KEY = 'poe-pob-history', HIST_MAX = 10;
+  var HIST_KEY = POE2 ? 'poe-pob-history-poe2' : 'poe-pob-history', HIST_MAX = 10;
   var $ = function (id) { return document.getElementById(id); };
   var src = $('src'), out = $('out'), conv = null, isSample = true, mode = 'zh';
   var sampleIdx = { zh: 0, en: 0 }, lastReport = null, saveTimer = null, curHistId = null;
@@ -170,9 +182,13 @@
   run();
   renderHist();
 
-  fetch('data.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-    conv = new PoeConverter(d);
-    $('status').innerHTML = '對照資料：<b>' + Object.keys(d.stats).length.toLocaleString() + '</b> 條詞綴 · <b>' +
+  $('gameTitle').textContent = POE2 ? 'POE2' : 'POE';
+  $('gameSub').textContent = POE2 ? '台服 POE2 中文 ⇄ Path of Building (PoE2) 英文' : '台服中文 ⇄ Path of Building 英文';
+  document.title = (POE2 ? 'POE2' : 'POE') + ' 裝備轉 POB';
+  $('noteData').hidden = POE2; $('noteDataPoe2').hidden = !POE2;
+  fetch(POE2 ? 'data-poe2.json' : 'data.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+    conv = new PoeConverter(d, { game: GAME });
+    $('status').innerHTML = (POE2 ? 'POE2 ' : '') + '對照資料：<b>' + Object.keys(d.stats).length.toLocaleString() + '</b> 條詞綴 · <b>' +
       Object.keys(d.bases).length.toLocaleString() + '</b> 種基底 · <b>' + Object.keys(d.uniques).length.toLocaleString() + '</b> 件傳奇';
     run();
   }).catch(function () {

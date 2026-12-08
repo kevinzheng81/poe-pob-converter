@@ -1,4 +1,5 @@
-// POE1 台服裝備文字 ⇄ Path of Building 英文文字（中→英、英→中）
+// POE1／POE2 台服裝備文字 ⇄ Path of Building 英文文字（中→英、英→中）
+// POE2 對應 Path of Building Community (PoE2)，用 new Converter(data, { game: 'poe2' })
 (function (root) {
   'use strict';
   var NUM = /(?<![\d.#])[+-]?(?:#|\d+(?:\.\d+)?)/g;
@@ -8,7 +9,7 @@
     return s.replace(NUM, '#').replace(/[ \t　]+/g, '');
   }
 
-  var RARITY = { '普通': 'Normal', '魔法': 'Magic', '稀有': 'Rare', '傳奇': 'Unique', '寶石': 'Gem', '通貨': 'Currency', '命運卡': 'Divination Card', '任務': 'Quest' };
+  var RARITY = { '普通': 'Normal', '中': 'Normal', '魔法': 'Magic', '稀有': 'Rare', '傳奇': 'Unique', '寶石': 'Gem', '通貨': 'Currency', '命運卡': 'Divination Card', '任務': 'Quest' };
 
   // 「標籤: 值」類型的屬性行
   var PROPS = [
@@ -21,8 +22,24 @@
     ['經驗值', 'Experience'], ['持續', 'Lasts'], ['消耗', 'Consumes'], ['目前有', 'Currently has'],
     ['魔力消耗', 'Cost'], ['施放時間', 'Cast Time'], ['冷卻時間', 'Cooldown Time']
   ];
-  var PROPMAP = {};
-  PROPS.forEach(function (p) { PROPMAP[p[0]] = p[1]; });
+  // POE2 新增或改名的屬性（取自 Exiled Exchange 2 的台服／國際服 client strings）
+  var PROPS_POE2 = [
+    ['護甲值', 'Armour'], ['格擋機率', 'Block chance'], ['暴擊率', 'Critical Hit Chance'], ['精魂', 'Spirit'],
+    ['護符欄位', 'Charm Slots'], ['重新裝填時間', 'Reload Time'], ['閃電傷害', 'Lightning Damage'],
+    ['冰冷傷害', 'Cold Damage'], ['火焰傷害', 'Fire Damage'], ['賦予技能', 'Grants Skill'],
+    ['換界石階級', 'Waystone Tier'], ['區域等級', 'Area Level'], ['可用的復活數', 'Revives Available'],
+    ['怪群大小', 'Pack Size'], ['魔法怪物', 'Magic Monsters'], ['稀有怪物', 'Rare Monsters'],
+    ['換界石掉落機率', 'Waystone Drop Chance'], ['物品稀有度', 'Item Rarity'], ['怪物稀有度', 'Monster Rarity'],
+    ['怪物效能', 'Monster Effectiveness'], ['試煉數量', 'Number of Trials'], ['魔力消耗', 'Cost'], ['精魂保留', 'Reservation']
+  ];
+  var LINES_POE2 = { '褻瀆前綴': 'Desecrated Prefix', '褻瀆後綴': 'Desecrated Suffix', '聖化的': 'Sanctified', '雙重 Corrupted': 'Twice Corrupted' };
+  function propMap(game) {
+    var m = {};
+    PROPS.forEach(function (p) { m[p[0]] = p[1]; });
+    if (game === 'poe2') PROPS_POE2.forEach(function (p) { m[p[0]] = p[1]; });
+    return m;
+  }
+  var PROPMAP = propMap('poe1');
 
   // 整行對照
   var LINES = {
@@ -42,7 +59,16 @@
 
   var TAGS = /\s*\((implicit|crafted|enchant|fractured|scourge|crucible|desecrated|veiled|rune)\)\s*$/;
 
-  function Converter(data) {
+  function Converter(data, cfg) {
+    this.game = (cfg && cfg.game) || data.game || 'poe1';
+    var poe2 = this.game === 'poe2';
+    this.propMap = poe2 ? propMap('poe2') : PROPMAP;
+    this.lines = poe2 ? Object.assign({}, LINES, LINES_POE2) : LINES;
+    this.propMapZh = {};
+    var pz = this.propMapZh;
+    PROPS.concat(poe2 ? PROPS_POE2 : []).forEach(function (p) { if (!(p[1] in pz)) pz[p[1]] = p[0]; });
+    if (poe2) PROPS_POE2.forEach(function (p) { pz[p[1]] = p[0]; });   // POE2 用新說法（護甲值、格擋機率…）
+    this.linesZh = poe2 ? Object.assign({}, LINES_ZH, invert(LINES_POE2)) : LINES_ZH;
     this.stats = data.stats;
     this.bases = data.bases;
     this.uniques = data.uniques;
@@ -197,7 +223,7 @@
           continue;
         }
         if (isViscera && VISCERA_LINES[line]) { outSec.push(VISCERA_LINES[line]); report.ok++; continue; }
-        if (LINES[line]) { outSec.push(LINES[line]); report.ok++; continue; }
+        if (self.lines[line]) { outSec.push(self.lines[line]); report.ok++; continue; }
 
         // 多行詞綴：先試合併 3 行、2 行
         var done = false;
@@ -226,21 +252,21 @@
 
         // 屬性行 標籤: 值
         var pm = line.match(/^([^:：]+)[:：]\s*(.*)$/);
-        if (pm && PROPMAP[pm[1].trim()]) {
+        if (pm && self.propMap[pm[1].trim()]) {
           var val = pm[2].replace(/\(增幅\)|（增幅）/g, '(augmented)').replace(/\(未符合\)|（未符合）/g, '(unmet)');
-          outSec.push(PROPMAP[pm[1].trim()] + ': ' + val); report.ok++; continue;
+          outSec.push(self.propMap[pm[1].trim()] + ': ' + val); report.ok++; continue;
         }
         // 新版需求行：需求 等級 60, 100 敏捷
         var rq = line.match(/^需求\s*[:：]?\s*(.+)$/);
         if (rq) {
           var parts = rq[1].split(/[,，]\s*/).map(function (p) {
-            var lv = p.match(/^等級\s*(\d+)/);
+            var lv = p.match(/^等級\s*[:：]?\s*(\d+)/);
             if (lv) return 'Level ' + lv[1];
             var at = p.match(/^(\d+)\s*(力量|敏捷|智慧)/) || p.match(/^(力量|敏捷|智慧)\s*(\d+)/);
             if (at) { var n = /\d/.test(at[1]) ? at[1] : at[2]; var a = /\d/.test(at[1]) ? at[2] : at[1]; return n + ' ' + PROPMAP[a]; }
             return p;
           });
-          outSec.push('Requires ' + parts.join(', ')); report.ok++; continue;
+          outSec.push((self.game === 'poe2' ? 'Requires: ' : 'Requires ') + parts.join(', ')); report.ok++; continue;
         }
 
         report.missed.push(line);
@@ -254,8 +280,6 @@
   // ===================== 英文 → 中文 =====================
   function invert(o) { var r = {}; Object.keys(o).forEach(function (k) { if (!(o[k] in r)) r[o[k]] = k; }); return r; }
   var RARITY_ZH = invert(RARITY);
-  var PROPMAP_ZH = {};
-  PROPS.forEach(function (p) { if (!(p[1] in PROPMAP_ZH)) PROPMAP_ZH[p[1]] = p[0]; });
   var LINES_ZH = invert(LINES);
   LINES_ZH['Requirements:'] = '需求:';
   var VISCERA_LINES_ZH = invert(VISCERA_LINES);
@@ -333,7 +357,7 @@
           continue;
         }
         if (isViscera && VISCERA_LINES_ZH[line]) { outSec.push(VISCERA_LINES_ZH[line]); report.ok++; continue; }
-        if (LINES_ZH[line]) { outSec.push(LINES_ZH[line]); report.ok++; continue; }
+        if (self.linesZh[line]) { outSec.push(self.linesZh[line]); report.ok++; continue; }
 
         var done = false;
         for (var span = 3; span >= 2 && !done; span--) {
@@ -356,10 +380,10 @@
         }
 
         var pm = line.match(/^([^:]+):\s*(.*)$/);
-        if (pm && PROPMAP_ZH[pm[1].trim()]) { outSec.push(PROPMAP_ZH[pm[1].trim()] + ': ' + pm[2]); report.ok++; continue; }
+        if (pm && self.propMapZh[pm[1].trim()]) { outSec.push(self.propMapZh[pm[1].trim()] + ': ' + pm[2]); report.ok++; continue; }
         if (pm && pm[1].trim() === 'Item Class') continue;
 
-        var rq = line.match(/^Requires\s+(.+)$/);
+        var rq = line.match(/^Requires:?\s+(.+)$/);
         if (rq) {
           var parts = rq[1].split(/,\s*/).map(function (p) {
             var lv = p.match(/^Level\s+(\d+)/);

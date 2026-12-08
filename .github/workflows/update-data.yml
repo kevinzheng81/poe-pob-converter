@@ -20,12 +20,12 @@ jobs:
         run: ./tools/fetch_data.sh
       - name: 有變動才提交
         run: |
-          if git diff --quiet -- docs/data.json tools/data/viscera.json; then
+          if git diff --quiet -- docs/data.json docs/data-poe2.json tools/data/viscera.json; then
             echo "資料沒有變動"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data.json tools/data/viscera.json
+          git add docs/data.json docs/data-poe2.json tools/data/viscera.json
           git commit -m "自動更新對照資料 $(date -u +%Y-%m-%d)"
           git push

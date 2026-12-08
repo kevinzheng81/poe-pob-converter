@@ -19,7 +19,7 @@ en=load(f'{D}/en.stats.ndjson'); zh=load(f'{D}/cmn-Hant.stats.ndjson')
 stats={}; prio={}
 statsEn={}; prioEn={}
 def ispseudo(s):
-    ids=s.get('trade',{}).get('ids',{})
+    ids=(s.get('trade') or {}).get('ids') or {}
     return all(k in('pseudo',) for k in ids) or 'mercenary' in s
 for ref,zl in zh.items():
     if ref not in en: continue
@@ -55,10 +55,12 @@ bases={};uniques={};gems={}
 for l,e in zip(open(f'{D}/cmn-Hant.items.ndjson',encoding='utf8'),[None]*99999):
     d=json.loads(l)
     ns=d['namespace']
+    if 'name' not in d or 'refName' not in d: continue
     if ns=='ITEM': bases[d['name']]=d['refName']
     elif ns=='UNIQUE': uniques[d['name']]=[d['refName'],d['unique'].get('base','')]
     elif ns=='GEM': gems[d['name']]=d['refName']
     elif ns=='DIVINATION_CARD': bases[d['name']]=d['refName']
-viscera=json.load(open(f'{D}/viscera.json',encoding='utf8'))
+import os
+viscera=json.load(open(f'{D}/viscera.json',encoding='utf8')) if os.path.exists(f'{D}/viscera.json') else {}
 json.dump({'stats':stats,'bases':bases,'uniques':uniques,'gems':gems,'viscera':viscera,'statsEn':statsEn},open(OUT,'w',encoding='utf8'),ensure_ascii=False,separators=(',',':'))
 print(len(stats),len(bases),len(uniques),len(gems),len(viscera),len(statsEn))
