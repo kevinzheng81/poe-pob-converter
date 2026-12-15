@@ -147,10 +147,11 @@ tr.detail .tip { transform: translate(-50%, -115%); }
 
 .tabpick { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
 .tabpick label { color: var(--ink); display: flex; gap: 4px; align-items: center; }
-.manual { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 8px; }
+.manual { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 14px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 8px; }
 .manual h4 { grid-column: 1 / -1; margin: 6px 0 0; font-size: .8rem; color: var(--muted); font-weight: 600; }
 .manual label { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink); font-size: .88rem; }
-.manual label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manual label span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manual label small { white-space: nowrap; }
 .manual input { width: 80px; text-align: right; }
 
 .histbox { padding: 0; }
@@ -212,7 +213,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       <div class="tabpick" id="tabpick"></div>
     </div>
     <div id="manualBox" hidden>
-      <p class="small muted">GGG 沒有開放讀取 POE2 倉庫的介面（官方 API 的倉庫端點只支援 POE1），所以 POE2 改成手動輸入數量。下面是 poepricer 目前有台服價格的物品，填好按「儲存數量並估價」；之後「自動更新價格」會用這份數量定時重算。</p>
+      <p class="small muted">GGG 沒有開放讀取 POE2 倉庫的介面（官方 API 的倉庫端點只支援 POE1），所以 POE2 改成手動輸入數量。下面是 poepricer 目前有台服價格的物品，依目前單價由高到低排列，填好按「儲存數量並估價」；之後「自動更新價格」會用這份數量定時重算。</p>
       <div class="manual" id="manualList"></div>
       <div class="row small" style="margin-top:8px"><button class="primary" id="manualSave">儲存數量並估價</button><button id="manualClear">全部清成 0</button><span class="muted" id="manualInfo"></span></div>
     </div>
@@ -1064,17 +1065,18 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     if (!t) { box.appendChild(el('p', 'small muted', '還沒有價格資料。')); return; }
     const names = Object.keys(t.prices);
     for (const n of Object.keys(qty)) if (!names.includes(n)) names.push(n);
-    const groups = new Map();
-    for (const n of names) { const c = (t.cats && t.cats[n]) || OTHER_CAT; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(n); }
-    for (const [c, ns] of [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant'))) {
-      box.appendChild(el('h4', '', c));
-      for (const n of ns.sort((a, b) => (t.prices[b] || 0) - (t.prices[a] || 0))) {
-        const lb = el('label'); const sp = el('span', '', n); sp.title = n + (t.prices[n] != null ? `（${fmt(t.prices[n])} ${BU}）` : '');
-        const inp = el('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.dataset.name = n; inp.value = qty[n] || '';
-        inp.placeholder = '0';
-        lb.append(sp, inp); box.appendChild(lb);
-      }
-    }
+    // 依目前單價由高到低排，沒有價格的排最後
+    names.sort((a, b) => (t.prices[b] ?? -1) - (t.prices[a] ?? -1) || a.localeCompare(b, 'zh-Hant'));
+    const div = divineRate(league);
+    names.forEach((n, k) => {
+      const lb = el('label');
+      const p = t.prices[n];
+      const sp = el('span', '', `${k + 1}. ${n}`); sp.title = `${n}（${(t.cats && t.cats[n]) || OTHER_CAT}）`;
+      const pr = el('small', 'muted', p == null ? '無價格' : (div && p >= div ? fmtD(p / div) + ' 神' : fmt(p) + ' ' + BU));
+      const inp = el('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.dataset.name = n; inp.value = qty[n] || '';
+      inp.placeholder = '0';
+      lb.append(sp, pr, inp); box.appendChild(lb);
+    });
     const snap = store.get('snap:' + league, null);
     $('manualInfo').textContent = snap ? `上次儲存 ${hhmm(snap.t)}` : '';
   }
