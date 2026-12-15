@@ -445,10 +445,30 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     const m = (r.text || '').match(/\/account\/view-profile\/([^"'?<>\/#]+)/);
     return m ? normAccount(decodeURIComponent(m[1])) : '';
   }
-  const stashUrl = (account, league, i, tabs) => TW + '/character-window/get-stash-items?' +
-    new URLSearchParams({ accountName: account, realm: POE2 ? 'poe2' : 'pc', league, tabs: tabs ? '1' : '0', tabIndex: String(i) });
+  // POE2 的 realm 參數官方沒有文件；依序試這幾種寫法，記住第一個能用的
+  const REALMS = POE2 ? ['poe2', '', 'pc'] : ['pc'];
+  let realm = store.get('realm', REALMS[0]);
+  if (!REALMS.includes(realm)) realm = REALMS[0];
+  const stashUrl = (account, league, i, tabs, rl = realm) => {
+    const q = { accountName: account };
+    if (rl) q.realm = rl;
+    Object.assign(q, { league, tabs: tabs ? '1' : '0', tabIndex: String(i) });
+    return TW + '/character-window/get-stash-items?' + new URLSearchParams(q);
+  };
   async function getTabList(account, league) {
-    const j = await getJSON('stash', stashUrl(account, league, 0, true));
+    let j = null;
+    const fails = [];
+    for (const rl of [realm, ...REALMS.filter(x => x !== realm)]) {
+      try { j = await getJSON('stash', stashUrl(account, league, 0, true, rl)); }
+      catch (e) {
+        if (e.status === 401 || e.status === 403 || REALMS.length === 1) throw e;
+        fails.push(`realm=${rl || '（不帶）'}：${e.message}`);
+        continue;
+      }
+      if (rl !== realm) { realm = rl; store.set('realm', rl); }
+      break;
+    }
+    if (!j) throw Object.assign(new Error('官網不接受 POE2 倉庫查詢（' + fails.join('；') + '）'), { poe2Fails: fails });
     const out = [];
     const walk = ts => { for (const t of ts || []) { if (t.children && t.children.length) walk(t.children); else if (!t.hidden) out.push({ i: t.i, n: t.n, type: t.type || '' }); } };
     walk(j.tabs);
@@ -1009,6 +1029,9 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       if (e.status === 401 || e.status === 403 || e.message === 'nologin') {
         banner('讀不到倉庫：請先到 <a href="https://pathofexile.tw/" target="_blank" rel="noopener">pathofexile.tw</a> 登入，確認帳號名稱（含 #數字）與聯盟正確，再按「立即同步」。');
         setStatus('需要登入 pathofexile.tw', 'err');
+      } else if (e.poe2Fails) {
+        banner('官網的倉庫介面拒絕了所有 POE2 查詢寫法：<br>' + e.poe2Fails.map(x => x.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])).join('<br>') + '<br>請把這段訊息截圖給 Claude。');
+        setStatus('同步失敗：POE2 倉庫查詢被拒', 'err');
       } else setStatus('同步失敗：' + e.message, 'err');
     } finally {
       state.syncing = false; $('syncBtn').disabled = false;
