@@ -147,6 +147,11 @@ tr.detail .tip { transform: translate(-50%, -115%); }
 
 .tabpick { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
 .tabpick label { color: var(--ink); display: flex; gap: 4px; align-items: center; }
+.manual { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 8px; }
+.manual h4 { grid-column: 1 / -1; margin: 6px 0 0; font-size: .8rem; color: var(--muted); font-weight: 600; }
+.manual label { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink); font-size: .88rem; }
+.manual label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manual input { width: 80px; text-align: right; }
 
 .histbox { padding: 0; }
 .histbox summary { list-style: none; display: flex; align-items: baseline; gap: 12px; padding: 14px 18px; cursor: pointer; }
@@ -187,9 +192,9 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
 
   <section class="controls" id="controls" hidden>
     <div class="row">
-      <label>帳號 <input type="text" id="account" placeholder="名稱#1234" size="18"></label>
+      <label id="accountWrap">帳號 <input type="text" id="account" placeholder="名稱#1234" size="18"></label>
       <label>聯盟 <select id="league"></select></label>
-      <label>自動同步 <select id="auto">
+      <label id="autoWrap">自動同步 <select id="auto">
         <option value="0">關閉</option><option value="15">每 15 分鐘</option>
         <option value="30">每 30 分鐘</option><option value="60">每 60 分鐘</option>
       </select></label>
@@ -205,6 +210,11 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       <div class="row small"><span class="muted">勾選要讀取的倉庫分頁（改完按「立即同步」）</span>
         <button id="allBtn">全選</button><button id="noneBtn">全不選</button></div>
       <div class="tabpick" id="tabpick"></div>
+    </div>
+    <div id="manualBox" hidden>
+      <p class="small muted">GGG 沒有開放讀取 POE2 倉庫的介面（官方 API 的倉庫端點只支援 POE1），所以 POE2 改成手動輸入數量。下面是 poepricer 目前有台服價格的物品，填好按「儲存數量並估價」；之後「自動更新價格」會用這份數量定時重算。</p>
+      <div class="manual" id="manualList"></div>
+      <div class="row small" style="margin-top:8px"><button class="primary" id="manualSave">儲存數量並估價</button><button id="manualClear">全部清成 0</button><span class="muted" id="manualInfo"></span></div>
     </div>
     <div class="banner" id="banner" hidden></div>
   </section>
@@ -335,6 +345,9 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     document.title = '倉庫估價（POE2）';
     $('gameSub').textContent = 'POE2 台服';
     $('bmBox').hidden = true;   // 書籤備用方案只支援 POE1
+    // POE2 沒有可讀倉庫的介面：藏起同步相關控制，改顯示手動輸入
+    for (const id of ['accountWrap', 'autoWrap', 'syncBtn', 'tabsBtn']) $(id).hidden = true;
+    $('manualBox').hidden = false;
     for (const e of document.querySelectorAll('th, button[data-v="c"]')) {
       if (e.children.length) continue;
       e.textContent = e.textContent.replace('(混)', '(崇)').replace('混沌', '崇高');
@@ -445,30 +458,11 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     const m = (r.text || '').match(/\/account\/view-profile\/([^"'?<>\/#]+)/);
     return m ? normAccount(decodeURIComponent(m[1])) : '';
   }
-  // POE2 的 realm 參數官方沒有文件；依序試這幾種寫法，記住第一個能用的
-  const REALMS = POE2 ? ['poe2', '', 'pc'] : ['pc'];
-  let realm = store.get('realm', REALMS[0]);
-  if (!REALMS.includes(realm)) realm = REALMS[0];
-  const stashUrl = (account, league, i, tabs, rl = realm) => {
-    const q = { accountName: account };
-    if (rl) q.realm = rl;
-    Object.assign(q, { league, tabs: tabs ? '1' : '0', tabIndex: String(i) });
-    return TW + '/character-window/get-stash-items?' + new URLSearchParams(q);
-  };
+  // 舊式倉庫介面只支援 POE1：實測 realm=poe2 會被忽略（get-characters 回的仍是 POE1 角色），POE2 改用手動輸入
+  const stashUrl = (account, league, i, tabs) => TW + '/character-window/get-stash-items?' +
+    new URLSearchParams({ accountName: account, realm: 'pc', league, tabs: tabs ? '1' : '0', tabIndex: String(i) });
   async function getTabList(account, league) {
-    let j = null;
-    const fails = [];
-    for (const rl of [realm, ...REALMS.filter(x => x !== realm)]) {
-      try { j = await getJSON('stash', stashUrl(account, league, 0, true, rl)); }
-      catch (e) {
-        if (e.status === 401 || e.status === 403 || REALMS.length === 1) throw e;
-        fails.push(`realm=${rl || '（不帶）'}：${e.message}`);
-        continue;
-      }
-      if (rl !== realm) { realm = rl; store.set('realm', rl); }
-      break;
-    }
-    if (!j) throw Object.assign(new Error('官網不接受 POE2 倉庫查詢（' + fails.join('；') + '）'), { poe2Fails: fails });
+    const j = await getJSON('stash', stashUrl(account, league, 0, true));
     const out = [];
     const walk = ts => { for (const t of ts || []) { if (t.children && t.children.length) walk(t.children); else if (!t.hidden) out.push({ i: t.i, n: t.n, type: t.type || '' }); } };
     walk(j.tabs);
@@ -982,6 +976,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
 
   // ================= 同步 =================
   async function sync() {
+    if (POE2) return;   // POE2 讀不到倉庫，改用手動輸入
     if (state.syncing || !bridge.ok) return;
     state.syncing = true; $('syncBtn').disabled = true; banner('');
     const league = $('league').value;
@@ -1029,9 +1024,6 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       if (e.status === 401 || e.status === 403 || e.message === 'nologin') {
         banner('讀不到倉庫：請先到 <a href="https://pathofexile.tw/" target="_blank" rel="noopener">pathofexile.tw</a> 登入，確認帳號名稱（含 #數字）與聯盟正確，再按「立即同步」。');
         setStatus('需要登入 pathofexile.tw', 'err');
-      } else if (e.poe2Fails) {
-        banner('官網的倉庫介面拒絕了所有 POE2 查詢寫法：<br>' + e.poe2Fails.map(x => x.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])).join('<br>') + '<br>請把這段訊息截圖給 Claude。');
-        setStatus('同步失敗：POE2 倉庫查詢被拒', 'err');
       } else setStatus('同步失敗：' + e.message, 'err');
     } finally {
       state.syncing = false; $('syncBtn').disabled = false;
@@ -1062,6 +1054,58 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       state.syncing = false; $('syncBtn').disabled = false; $('priceBtn').disabled = false;
     }
   }
+
+  // ================= POE2：手動輸入數量 =================
+  function renderManual() {
+    const league = $('league').value;
+    const t = table(league);
+    const qty = store.get('manual:' + league, {});
+    const box = $('manualList'); box.innerHTML = '';
+    if (!t) { box.appendChild(el('p', 'small muted', '還沒有價格資料。')); return; }
+    const names = Object.keys(t.prices);
+    for (const n of Object.keys(qty)) if (!names.includes(n)) names.push(n);
+    const groups = new Map();
+    for (const n of names) { const c = (t.cats && t.cats[n]) || OTHER_CAT; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(n); }
+    for (const [c, ns] of [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant'))) {
+      box.appendChild(el('h4', '', c));
+      for (const n of ns.sort((a, b) => (t.prices[b] || 0) - (t.prices[a] || 0))) {
+        const lb = el('label'); const sp = el('span', '', n); sp.title = n + (t.prices[n] != null ? `（${fmt(t.prices[n])} ${BU}）` : '');
+        const inp = el('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.dataset.name = n; inp.value = qty[n] || '';
+        inp.placeholder = '0';
+        lb.append(sp, inp); box.appendChild(lb);
+      }
+    }
+    const snap = store.get('snap:' + league, null);
+    $('manualInfo').textContent = snap ? `上次儲存 ${hhmm(snap.t)}` : '';
+  }
+  function manualSave() {
+    const league = $('league').value;
+    const qty = {};
+    for (const inp of $('manualList').querySelectorAll('input')) { const v = Math.max(0, Math.floor(+inp.value || 0)); if (v) qty[inp.dataset.name] = v; }
+    store.set('manual:' + league, qty);
+    const items = Object.entries(qty).map(([name, q]) => ({ name, qty: q, icon: '', unique: false }));
+    const snap = { t: Date.now(), league, tabs: [{ i: 0, n: '手動輸入', items }] };
+    if (!store.set('snap:' + league, snap)) { setStatus('瀏覽器儲存空間不足', 'err'); return; }
+    pushHist(league, snap);
+    pushPriceHist(league, snap);
+    store.set('lastSync', snap.t);
+    render(); renderManual();
+    setStatus(`已儲存 ${items.length} 種物品的數量 ${hhmm(snap.t)}`);
+  }
+  async function initManual() {
+    const league = $('league').value;
+    const t = table(league);
+    if (!t || Date.now() - t.t > PRICE_MAX_AGE) {
+      try {
+        const pl = await refreshPrices();
+        if (pl !== league) setStatus(`poepricer 目前只有「${pl}」的價格，請在聯盟選單選它`, 'err');
+        else setStatus('價格已更新');
+      } catch (e) { setStatus('讀不到 poepricer 價格：' + e.message, 'err'); }
+    }
+    renderManual(); render();
+  }
+  $('manualSave').onclick = manualSave;
+  $('manualClear').onclick = () => { for (const inp of $('manualList').querySelectorAll('input')) inp.value = ''; };
 
   setInterval(() => {
     const pm = +$('priceAuto').value;
@@ -1118,6 +1162,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     const saved = store.get('league', '');
     if (saved && leagues.includes(saved)) sel.value = saved;
     render();
+    if (POE2) { await initManual(); return; }
     sync();
   }
 
@@ -1146,7 +1191,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
   $('tabsBtn').onclick = () => { $('tabpickBox').hidden = !$('tabpickBox').hidden; };
   $('allBtn').onclick = () => { $('tabpick').querySelectorAll('input').forEach(c => { c.checked = true; }); store.set('tabs:' + $('league').value, state.tabs.map(x => x.i)); };
   $('noneBtn').onclick = () => { $('tabpick').querySelectorAll('input').forEach(c => { c.checked = false; }); store.set('tabs:' + $('league').value, []); };
-  $('league').onchange = () => { store.set('league', $('league').value); state.tabs = []; state.tabSel = ''; state.catSel = ''; renderTabPick(); render(); };
+  $('league').onchange = () => { store.set('league', $('league').value); state.tabs = []; state.tabSel = ''; state.catSel = ''; renderTabPick(); render(); if (POE2) initManual(); };
   $('account').onchange = () => { $('account').value = normAccount($('account').value); store.set('account', $('account').value); };
   $('auto').onchange = () => { store.set('auto', +$('auto').value); setStatus('自動同步：' + $('auto').selectedOptions[0].textContent); };
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('top').hidden) renderChart($('league').value, divineRate($('league').value)); }, 150); });
