@@ -147,7 +147,12 @@ tr.detail .tip { transform: translate(-50%, -115%); }
 
 .tabpick { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
 .tabpick label { color: var(--ink); display: flex; gap: 4px; align-items: center; }
-.manual { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 14px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 8px; }
+.mlist { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; margin-top: 8px; }
+.mgroup { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.mgroup:last-child { border-bottom: 0; }
+.mgroup summary { cursor: pointer; padding: 4px 0; }
+.manual { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 14px; padding: 4px 0 6px; }
+.manual img { width: 24px; height: 24px; object-fit: contain; flex: none; }
 .manual h4 { grid-column: 1 / -1; margin: 6px 0 0; font-size: .8rem; color: var(--muted); font-weight: 600; }
 .manual label { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink); font-size: .88rem; }
 .manual label span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -213,8 +218,9 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       <div class="tabpick" id="tabpick"></div>
     </div>
     <div id="manualBox" hidden>
-      <p class="small muted">GGG 沒有開放讀取 POE2 倉庫的介面（官方 API 的倉庫端點只支援 POE1），所以 POE2 改成手動輸入數量。下面是 poepricer 目前有台服價格的物品，依目前單價由高到低排列，填好按「儲存數量並估價」；之後「自動更新價格」會用這份數量定時重算。</p>
-      <div class="manual" id="manualList"></div>
+      <p class="small muted">GGG 沒有開放讀取 POE2 倉庫的介面（官方 API 的倉庫端點只支援 POE1），所以 POE2 改成手動輸入數量。下面是 poepricer 目前有台服價格的物品，依 poepricer 的分類分組（大致對應遊戲倉庫頁），組內依目前單價由高到低排列，填好按「儲存數量並估價」；之後「自動更新價格」會用這份數量定時重算。</p>
+      <div class="row small" style="margin-top:6px"><input type="search" id="manualQ" placeholder="搜尋物品名稱" size="18"><span class="muted">點分類名稱可以收合；數量填好後要按「儲存數量並估價」才會存。</span></div>
+      <div class="mlist" id="manualList"></div>
       <div class="row small" style="margin-top:8px"><button class="primary" id="manualSave">儲存數量並估價</button><button id="manualClear">全部清成 0</button><span class="muted" id="manualInfo"></span></div>
     </div>
     <div class="banner" id="banner" hidden></div>
@@ -480,7 +486,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     const g = async url => { const r = await bget(url); if (r.error) throw new Error(r.error); if (r.status !== 200) throw new Error('poepricer 回應 HTTP ' + r.status); return JSON.parse(r.text); };
     const { league } = await g(`${PRICER}/api/v1/${GAME}/league/latest`);
     const L = encodeURIComponent(league);
-    const prices = {}, cats = {}, spark = {};
+    const prices = {}, cats = {}, spark = {}, icons = {}, catIds = {};
     let divine = null;
     const cur = await g(`${PRICER}/api/v1/${GAME}/currency/latest?league=${L}`);
     // POE2：poepricer 給 exaltPer1／divinePer1，換成以崇高石計價
@@ -498,7 +504,8 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       const v = baseOf(c);
       if (!c.name) continue;
       if (v != null && isFinite(v)) prices[c.name] = v;
-      if (c.category_label && c.category_id !== 'Uncategorized') cats[c.name] = c.category_label;
+      if (c.category_label && c.category_id !== 'Uncategorized') { cats[c.name] = c.category_label; if (c.category_id) catIds[c.category_label] = c.category_id; }
+      if (c.image) icons[c.name] = c.image;
       if (c.code === 'divine' || c.name === '神聖石') divine = v;
       const sl = c.sparkline;
       if (sl && Array.isArray(sl.points) && sl.points.length > 1) spark[c.name] = { p: sl.points.map(x => +(+x).toPrecision(5)), m: sl.metric, pct: sl.changePct };
@@ -517,7 +524,7 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
       if (!best[u.name] || (u.listingCount || 0) > best[u.name].n) best[u.name] = { v, n: u.listingCount || 0 };
     }
     for (const [k, b] of Object.entries(best)) if (prices[k] == null) { prices[k] = b.v; cats[k] = UNIQUE_CAT; }
-    store.set('table:' + league, { league, t: Date.now(), divine, prices, cats, spark, v: 3 });
+    store.set('table:' + league, { league, t: Date.now(), divine, prices, cats, spark, icons, catIds, v: 3 });
     return league;
   }
   function priceOf(league, name) {
@@ -1057,35 +1064,69 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
   }
 
   // ================= POE2：手動輸入數量 =================
+  // poepricer 的 category_id 排序，大致照遊戲倉庫頁：通貨 → 碎片 → 精髓 → 符文 → 寶石 → 各聯盟機制
+  const MANUAL_ORDER = ['Currency', 'Fragments', 'Essences', 'Runes', 'Forgemarks', 'UncutGems', 'LineageSupportGems', 'Ritual', 'Delirium', 'Breach', 'Expedition', 'Abyss', 'Vaal', 'Verisium', 'Idols', 'SoulCores'];
+  function manualDraft() {
+    const d = {};
+    for (const inp of $('manualList').querySelectorAll('input')) d[inp.dataset.name] = inp.value;
+    return d;
+  }
   function renderManual() {
     const league = $('league').value;
     const t = table(league);
-    const qty = store.get('manual:' + league, {});
+    // 還沒儲存的輸入先記在 state.manualPending，搜尋重畫時才不會不見
+    if (state.manualLeague !== league) { state.manualPending = null; state.manualLeague = league; }
+    else state.manualPending = Object.assign(state.manualPending || {}, manualDraft());
+    const qty = Object.assign({}, store.get('manual:' + league, {}));
+    for (const [n, v] of Object.entries(state.manualPending || {})) { const x = Math.floor(+v || 0); if (x > 0) qty[n] = x; else delete qty[n]; }
     const box = $('manualList'); box.innerHTML = '';
     if (!t) { box.appendChild(el('p', 'small muted', '還沒有價格資料。')); return; }
     const names = Object.keys(t.prices);
     for (const n of Object.keys(qty)) if (!names.includes(n)) names.push(n);
-    // 依目前單價由高到低排，沒有價格的排最後
-    names.sort((a, b) => (t.prices[b] ?? -1) - (t.prices[a] ?? -1) || a.localeCompare(b, 'zh-Hant'));
     const div = divineRate(league);
-    names.forEach((n, k) => {
-      const lb = el('label');
-      const p = t.prices[n];
-      const sp = el('span', '', `${k + 1}. ${n}`); sp.title = `${n}（${(t.cats && t.cats[n]) || OTHER_CAT}）`;
-      const pr = el('small', 'muted', p == null ? '無價格' : (div && p >= div ? fmtD(p / div) + ' 神' : fmt(p) + ' ' + BU));
-      const inp = el('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.dataset.name = n; inp.value = qty[n] || '';
-      inp.placeholder = '0';
-      lb.append(sp, pr, inp); box.appendChild(lb);
-    });
+    const icons = t.icons || {};
+    // 依 poepricer 的分類分組（順序大致對應遊戲裡的倉庫頁），組內依目前單價由高到低
+    const groups = new Map();
+    for (const n of names) { const c = (t.cats && t.cats[n]) || OTHER_CAT; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(n); }
+    const rank = c => { const k = MANUAL_ORDER.indexOf((t.catIds || {})[c]); return c === OTHER_CAT ? 999 : k < 0 ? 500 : k; };
+    const q = $('manualQ').value.trim().toLowerCase();
+    const open = store.get('manualOpen', {});
+    for (const [c, ns] of [...groups.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], 'zh-Hant'))) {
+      ns.sort((a, b) => (t.prices[b] ?? -1) - (t.prices[a] ?? -1) || a.localeCompare(b, 'zh-Hant'));
+      const shown = q ? ns.filter(n => n.toLowerCase().includes(q)) : ns;
+      if (!shown.length) continue;
+      const filled = ns.filter(n => qty[n]).length;
+      let sub = 0; for (const n of ns) if (qty[n] && t.prices[n] != null) sub += t.prices[n] * qty[n];
+      const det = el('details', 'mgroup'); det.open = q ? true : open[c] !== false;
+      det.ontoggle = () => { if (q) return; const o = store.get('manualOpen', {}); o[c] = det.open; store.set('manualOpen', o); };
+      const sm = el('summary');
+      sm.append(el('b', '', c), el('span', 'muted small', ` ${ns.length} 種` + (filled ? ` · 已填 ${filled} 種 · ${inUnit(sub, div)}` : '')));
+      det.appendChild(sm);
+      const grid = el('div', 'manual');
+      for (const n of shown) {
+        const lb = el('label');
+        const p = t.prices[n];
+        const ic = el('img'); ic.alt = ''; ic.loading = 'lazy'; if (icons[n]) ic.src = icons[n]; else ic.style.visibility = 'hidden';
+        const sp = el('span', '', n); sp.title = n;
+        const pr = el('small', 'muted', p == null ? '無價格' : (div && p >= div ? fmtD(p / div) + ' 神' : fmt(p) + ' ' + BU));
+        const inp = el('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.dataset.name = n; inp.value = qty[n] || '';
+        inp.placeholder = '0';
+        lb.append(ic, sp, pr, inp); grid.appendChild(lb);
+      }
+      det.appendChild(grid); box.appendChild(det);
+    }
     const snap = store.get('snap:' + league, null);
     $('manualInfo').textContent = snap ? `上次儲存 ${hhmm(snap.t)}` : '';
   }
   function manualSave() {
     const league = $('league').value;
-    const qty = {};
-    for (const inp of $('manualList').querySelectorAll('input')) { const v = Math.max(0, Math.floor(+inp.value || 0)); if (v) qty[inp.dataset.name] = v; }
+    const qty = Object.assign({}, store.get('manual:' + league, {}));
+    for (const [n, v] of Object.entries(state.manualPending || {})) { const x = Math.floor(+v || 0); if (x > 0) qty[n] = x; else delete qty[n]; }
+    for (const inp of $('manualList').querySelectorAll('input')) { const v = Math.max(0, Math.floor(+inp.value || 0)); if (v) qty[inp.dataset.name] = v; else delete qty[inp.dataset.name]; }
+    state.manualPending = null;
     store.set('manual:' + league, qty);
-    const items = Object.entries(qty).map(([name, q]) => ({ name, qty: q, icon: '', unique: false }));
+    const icons = (table(league) || {}).icons || {};
+    const items = Object.entries(qty).map(([name, q]) => ({ name, qty: q, icon: icons[name] || '', unique: false }));
     const snap = { t: Date.now(), league, tabs: [{ i: 0, n: '手動輸入', items }] };
     if (!store.set('snap:' + league, snap)) { setStatus('瀏覽器儲存空間不足', 'err'); return; }
     pushHist(league, snap);
@@ -1107,7 +1148,8 @@ ul.notes { margin: 8px 0 0; padding-left: 1.2em; font-size: .88rem; color: var(-
     renderManual(); render();
   }
   $('manualSave').onclick = manualSave;
-  $('manualClear').onclick = () => { for (const inp of $('manualList').querySelectorAll('input')) inp.value = ''; };
+  $('manualClear').onclick = () => { $('manualQ').value = ''; renderManual(); for (const inp of $('manualList').querySelectorAll('input')) inp.value = ''; };
+  let mq; $('manualQ').oninput = () => { clearTimeout(mq); mq = setTimeout(renderManual, 150); };
 
   setInterval(() => {
     const pm = +$('priceAuto').value;
